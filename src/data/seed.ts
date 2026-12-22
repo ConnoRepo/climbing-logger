@@ -20,5 +20,6 @@ export function seedData(): AppData {
     ],
     sessions: [],
     journal: [],
+    cycles: [],
   };
 }

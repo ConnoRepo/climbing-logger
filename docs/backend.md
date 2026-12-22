@@ -35,14 +35,15 @@ Installing on a real iPhone needs a paid Apple Developer account for the Sign in
 
 Start from the schema in git: `git show a84ab8e:supabase/migrations/20260930043137_initial_schema.sql`.
 
-- One table per collection in `AppData` (`templates`, `sessions`, `journal`), each with a `user_id`.
-  `prescription` and `sets` stay JSON columns.
+- One table per collection in `AppData` (`templates`, `sessions`, `journal`, `cycles`), each with a `user_id`.
+  `prescription`, `sets` and `blocks` stay JSON columns.
 - Row-level security on every table, so a user reaches only their own rows; grants to `authenticated` only.
 - A trigger stamps `synced_at` from the server's clock and drops a write older than the row it would replace.
 - Deleted sessions stay as tombstones (`deleted_at`), so a delete reaches other devices.
 - Generate `database.types.ts` from the schema, and test that one user can't read or write another's rows.
 
-Change from the old version: anonymous sign-ins stay off in the project's auth settings.
+Changes from the old version: anonymous sign-ins stay off in the project's auth settings, `cycles` is a new
+table, and `sessions` has a `week` column, with a check that exactly one of `date` and `week` is set.
 
 ## Phase 3: sync
 

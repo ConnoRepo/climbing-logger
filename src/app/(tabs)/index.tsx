@@ -7,13 +7,14 @@ import { AppText, Button, FloatingBar } from "@/components/ui";
 import { DailyView } from "@/components/week/daily-view";
 import { WeeklyView } from "@/components/week/weekly-view";
 import { colors, space } from "@/constants/theme";
-import { formatDayHeader } from "@/lib/dates";
+import { formatDayHeader, weekStart } from "@/lib/dates";
 import { useLog } from "@/store/log";
 
 export default function Landing() {
-  const { selectedDate } = useLog();
+  const { selectedDate, unscheduledFor } = useLog();
   const [mode, setMode] = useState<"daily" | "weekly">("daily");
   const weekly = mode === "weekly";
+  const unscheduled = unscheduledFor(selectedDate).length;
 
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.paper }}>
@@ -30,7 +31,8 @@ export default function Landing() {
           style={({ pressed }) => ({ opacity: pressed ? 0.4 : 1 })}
         >
           <AppText variant="button" color={colors.inkSoft} style={{ textDecorationLine: "underline" }}>
-            {weekly ? "Daily view" : "Weekly view"}
+            {/* The daily view doesn't show the week's workouts still waiting for a day, so it says there are some. */}
+            {weekly ? "Daily view" : `Weekly view${unscheduled ? ` · ${unscheduled} unscheduled` : ""}`}
           </AppText>
         </Pressable>
       </View>
@@ -43,8 +45,8 @@ export default function Landing() {
         <Button
           label="+ Workout"
           style={{ width: 100 }}
-          // From the weekly view, new workouts go to Unscheduled.
-          onPress={() => router.push(weekly ? { pathname: "/add-workout", params: { target: "unscheduled" } } : "/add-workout")}
+          // From the weekly view, new workouts go to that week's Unscheduled.
+          onPress={() => router.push(weekly ? { pathname: "/add-workout", params: { week: weekStart(selectedDate) } } : "/add-workout")}
         />
       </FloatingBar>
     </SafeAreaView>

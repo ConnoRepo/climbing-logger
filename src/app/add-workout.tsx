@@ -8,7 +8,9 @@ import { AppText, Box, Button, Icon, LIST_SIDE, Pills, TextField, workoutIcon, W
 import { SquareButton } from "@/components/workout/sheet-parts";
 import { borders, colors, space } from "@/constants/theme";
 import { CATEGORIES, categoryInfo, newWorkoutOptions, type NewWorkoutOption } from "@/data/categories";
-import { formatSummary } from "@/data/format";
+import { findWeek } from "@/data/cycles";
+import { formatSummary, times } from "@/data/format";
+import { inWeekOf, onDay } from "@/data/sessions";
 import { searchTemplates } from "@/data/templates";
 import type { Category, WorkoutTemplate } from "@/data/types";
 import { formatDayHeader } from "@/lib/dates";
@@ -78,14 +80,16 @@ function NewMenu({ top, options, onPick, onClose }: NewMenuProps) {
 }
 
 /**
- * Every workout, narrowed by the search and the type pill together. "+" adds one to the day;
- * tapping one opens it to edit.
+ * Every workout, narrowed by the search and the type pill together. "+" adds one to the day
+ * (or week); tapping one opens it to edit.
  */
 export default function AddWorkout() {
-  // "unscheduled" when opened from the weekly view: workouts go to Unscheduled, to be placed on days afterwards.
-  const { target } = useLocalSearchParams<{ target?: string }>();
-  const { templates, schedule, createTemplate, selectedDate } = useLog();
-  const date = target === "unscheduled" ? null : selectedDate;
+  // A week's Sunday when opened from the weekly view or the calendar: workouts wait in that week, to be put on days later.
+  const { week } = useLocalSearchParams<{ week?: string }>();
+  const { templates, schedule, createTemplate, selectedDate, cycle } = useLog();
+  const place = week ? inWeekOf(week) : onDay(selectedDate);
+  const planned = week && cycle && findWeek(cycle, week);
+  const placeLabel = planned ? `Week ${planned.week.number}` : week ? "Unscheduled" : formatDayHeader(selectedDate);
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState("");
   const [type, setType] = useState<Category>();
@@ -103,7 +107,7 @@ export default function AddWorkout() {
   }
 
   function add(t: WorkoutTemplate) {
-    schedule(t.id, date);
+    schedule(t.id, place);
     setAdded((prev) => ({ ...prev, [t.id]: (prev[t.id] ?? 0) + 1 }));
   }
 
@@ -151,7 +155,7 @@ export default function AddWorkout() {
         renderItem={({ item: t }) => (
           <WorkoutRow
             title={t.name}
-            subtitle={added[t.id] ? `Added to ${date ? formatDayHeader(date) : "Unscheduled"}` : formatSummary(t.prescription)}
+            subtitle={added[t.id] ? `Added to ${placeLabel}${times(added[t.id])}` : formatSummary(t.prescription)}
             icon={workoutIcon(t.category, t.prescription.measure)}
             onOpen={() => open(t.id)}
             accessory={<SquareButton label={`Add ${t.name}`} onPress={() => add(t)} />}

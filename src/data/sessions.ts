@@ -1,24 +1,61 @@
-import type { DateKey } from "@/lib/dates";
+import { weekOf, weekStart, type DateKey } from "@/lib/dates";
 
 import { newId, now } from "./ids";
 import { MEASURES } from "./measures";
 import type { Prescription, Session, SessionKind, SetLog, WorkoutTemplate } from "./types";
 
+/** Where a session is: on a day, or Unscheduled in a week (named by its Sunday). Never both. */
+export type Place = { date: DateKey; week: null } | { date: null; week: DateKey };
+
+export const onDay = (date: DateKey): Place => ({ date, week: null });
+/** Unscheduled, in the week containing `date`. */
+export const inWeekOf = (date: DateKey): Place => ({ date: null, week: weekStart(date) });
+
 /**
- * Schedules a template on a day. The session is a full copy: editing the
+ * Schedules a template on a day or in a week. The session is a full copy: editing the
  * template afterwards never changes it, so completed sessions are history.
  */
-export function newSession(template: WorkoutTemplate, id: string, date: DateKey | null, position: number): Session {
+export function newSession(template: WorkoutTemplate, id: string, place: Place, position: number): Session {
+  return makeSession({ ...template, templateId: template.id }, id, place, position);
+}
+
+/** The same workout to do again, with nothing logged. */
+export function repeatSession(s: Session, place: Place, position: number): Session {
+  return makeSession({ ...s, prescription: planToRepeat(s) }, newId(), place, position);
+}
+
+/** What a session's copies are planned as: its sets as they stand, so weights and reps changed there carry over. */
+function planToRepeat(s: Session): Prescription {
+  const kind = sessionKind(s);
+  switch (kind) {
+    case "sets":
+      return { ...s.prescription, sets: s.sets.map(({ reps, seconds, weightLb }) => ({ reps, seconds, weightLb })) };
+    // Their sets are only ever what was logged.
+    case "board":
+    case "stopwatch":
+      return s.prescription;
+    default:
+      return kind satisfies never;
+  }
+}
+
+function makeSession(
+  { templateId, name, category, prescription }: Pick<Session, "templateId" | "name" | "category" | "prescription">,
+  id: string,
+  { date, week }: Place,
+  position: number,
+): Session {
   const ts = now();
   return {
     id,
-    templateId: template.id,
+    templateId,
     date,
+    week,
     position,
-    name: template.name,
-    category: template.category,
-    prescription: template.prescription,
-    sets: makeSets(template.prescription),
+    name,
+    category,
+    prescription,
+    sets: makeSets(prescription),
     completedAt: null,
     runningSince: null,
     notes: "",
@@ -32,9 +69,14 @@ function makeSets(p: Prescription): SetLog[] {
   return p.sets.map((values) => ({ id: newId(), ...values, done: false }));
 }
 
-/** The sessions on a day (or Unscheduled for null), in their order. */
-export function sessionsOn(sessions: Session[], date: DateKey | null) {
-  return sessions.filter((s) => s.date === date).sort((a, b) => a.position - b.position);
+/** The sessions on a day, or Unscheduled in a week, in their order. */
+export function sessionsAt(sessions: Session[], { date, week }: Place) {
+  return sessions.filter((s) => s.date === date && s.week === week).sort((a, b) => a.position - b.position);
+}
+
+/** Every session in the week starting on `sunday`: the ones waiting for a day, then the rest day by day. */
+export function sessionsInWeek(sessions: Session[], sunday: DateKey) {
+  return [inWeekOf(sunday), ...weekOf(sunday).map(onDay)].flatMap((place) => sessionsAt(sessions, place));
 }
 
 /**
@@ -75,6 +117,11 @@ export function isStarted(s: Session) {
     default:
       return kind satisfies never;
   }
+}
+
+/** Nothing has been logged or written in it, so nothing is lost if it goes. */
+export function isUntouched(s: Session) {
+  return !s.completedAt && !s.notes && !isStarted(s) && !s.sets.some((set) => set.done);
 }
 
 /*

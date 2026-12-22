@@ -10,7 +10,7 @@ import { StartButton } from "@/components/workout/start-button";
 import { colors, space } from "@/constants/theme";
 import { categoryInfo, switchableMeasures } from "@/data/categories";
 import { MEASURES, restsBetweenReps } from "@/data/measures";
-import { isStarted } from "@/data/sessions";
+import { isStarted, onDay } from "@/data/sessions";
 import type { Prescription, WorkoutTemplate } from "@/data/types";
 import { toKey } from "@/lib/dates";
 import { useLog } from "@/store/log";
@@ -111,7 +111,7 @@ function StartToday({ template }: { template: WorkoutTemplate }) {
   const { board } = template.prescription;
 
   function start() {
-    const id = session?.id ?? log.schedule(template.id, today);
+    const id = session?.id ?? log.schedule(template.id, onDay(today));
     // One added earlier but not begun is climbed on the board shown here.
     if (session && !started && board) log.setSessionBoard(id, board);
     // Home is under the timer, so going back finds the session there.

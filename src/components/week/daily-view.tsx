@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { AppText, DayPills, LIST_SIDE } from "@/components/ui";
 import { borders, colors, space } from "@/constants/theme";
 import { formatDayTotal } from "@/data/format";
+import { onDay } from "@/data/sessions";
 import { weekOf } from "@/lib/dates";
 import { useLog } from "@/store/log";
 
@@ -22,7 +23,7 @@ export function DailyView() {
   // The whole list is one drop zone; dropping reorders the day.
   const drag = useSessionDrag(
     [sessions.map((s) => s.id)],
-    (id, _zone, index) => log.moveSession(id, log.selectedDate, index),
+    (id, _zone, index) => log.moveSession(id, onDay(log.selectedDate), index),
     { rowGap: ROW_GAP },
   );
 

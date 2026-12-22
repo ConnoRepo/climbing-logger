@@ -1,10 +1,33 @@
+import { newCycle, unplacedIn } from "@/data/cycles";
 import { newId, now } from "@/data/ids";
 import { mergeData } from "@/data/import";
 import { MAX_SETS, MEASURES, updateSetAt } from "@/data/measures";
-import { isStopwatch, newSession, sessionsOn, stopClock, withSet } from "@/data/sessions";
+import {
+  inWeekOf,
+  isStopwatch,
+  newSession,
+  onDay,
+  repeatSession,
+  sessionsAt,
+  sessionsInWeek,
+  stopClock,
+  withSet,
+  type Place,
+} from "@/data/sessions";
 import { newPrescription, newTemplate } from "@/data/templates";
-import type { AppData, BoardSetup, Category, ClimbLog, Measure, Prescription, Session, SetLog, WorkoutTemplate } from "@/data/types";
-import type { DateKey } from "@/lib/dates";
+import type {
+  AppData,
+  Block,
+  BoardSetup,
+  Category,
+  ClimbLog,
+  Measure,
+  Prescription,
+  Session,
+  SetLog,
+  WorkoutTemplate,
+} from "@/data/types";
+import { toKey, type DateKey } from "@/lib/dates";
 import { clamp } from "@/lib/math";
 
 type Action =
@@ -17,9 +40,9 @@ type Action =
   | { type: "template/updatePrescription"; id: string; patch: Partial<Prescription> }
   | { type: "template/delete"; id: string }
   // Sessions
-  | { type: "session/schedule"; id: string; templateId: string; date: DateKey | null }
-  /** To a day (or Unscheduled with null), at `index` among its other sessions; the end if omitted. */
-  | { type: "session/move"; id: string; date: DateKey | null; index?: number }
+  | { type: "session/schedule"; id: string; templateId: string; place: Place }
+  /** To a day (or Unscheduled in a week), at `index` among its other sessions; the end if omitted. */
+  | { type: "session/move"; id: string; place: Place; index?: number }
   | { type: "session/delete"; id: string }
   | { type: "session/setDone"; id: string; done: boolean }
   | { type: "session/setNotes"; id: string; notes: string }
@@ -36,7 +59,13 @@ type Action =
   | { type: "climb/update"; sessionId: string; setId: string; sent?: boolean; change?: Partial<Pick<ClimbLog, "tries" | "notes">> }
   | { type: "climb/delete"; sessionId: string; setId: string }
   // Journal
-  | { type: "journal/set"; date: DateKey; text: string };
+  | { type: "journal/set"; date: DateKey; text: string }
+  // Cycles
+  | { type: "cycle/create"; startDate: DateKey; blocks: Block[] }
+  /** Its workouts still waiting for a day go with it; any on a day or with something logged stay. */
+  | { type: "cycle/delete"; id: string }
+  /** Plans a week's workouts again in each of `to` that has none yet. Weeks are named by their Sunday. */
+  | { type: "cycle/copyWeek"; from: DateKey; to: DateKey[] };
 
 function mapTemplate(state: AppData, id: string, fn: (t: WorkoutTemplate) => WorkoutTemplate): AppData {
   return {
@@ -50,6 +79,42 @@ function mapSession(state: AppData, id: string, fn: (s: Session) => Session): Ap
     ...state,
     sessions: state.sessions.map((s) => (s.id === id ? { ...fn(s), updatedAt: now() } : s)),
   };
+}
+
+/** Where the next session added to a place goes. */
+function endOf(sessions: Session[], place: Place) {
+  return Math.max(-1, ...sessionsAt(sessions, place).map((s) => s.position)) + 1;
+}
+
+function moveSession(state: AppData, id: string, place: Place, at?: number): AppData {
+  const moving = state.sessions.find((s) => s.id === id);
+  if (!moving) return state;
+  const staying = moving.date === place.date && moving.week === place.week;
+  const from = { date: moving.date, week: moving.week } as Place;
+  // Renumber the place it lands in (with it slotted in) and the one it left, so both stay 0, 1, 2…
+  const target = sessionsAt(state.sessions, place).filter((s) => s.id !== id);
+  const index = clamp(at ?? target.length, 0, target.length);
+  target.splice(index, 0, moving);
+  const source = staying ? [] : sessionsAt(state.sessions, from).filter((s) => s.id !== id);
+  const positions = new Map<string, number>();
+  target.forEach((s, i) => positions.set(s.id, i));
+  source.forEach((s, i) => positions.set(s.id, i));
+  const ts = now();
+  return {
+    ...state,
+    sessions: state.sessions.map((s) => {
+      const position = positions.get(s.id);
+      const moved = s.id === id && !staying;
+      if (position === undefined || (position === s.position && !moved)) return s;
+      return { ...s, ...(moved && place), position, updatedAt: ts };
+    }),
+  };
+}
+
+/** A workout finished without ever being put on a day was done today; history only counts ones on a day. */
+function putOnToday(state: AppData, id: string): AppData {
+  const session = state.sessions.find((s) => s.id === id);
+  return session?.date === null ? moveSession(state, id, onDay(toKey(new Date()))) : state;
 }
 
 export function reducer(state: AppData, action: Action): AppData {
@@ -81,42 +146,24 @@ export function reducer(state: AppData, action: Action): AppData {
     case "session/schedule": {
       const template = state.templates.find((t) => t.id === action.templateId);
       if (!template) return state;
-      const position = Math.max(-1, ...sessionsOn(state.sessions, action.date).map((s) => s.position)) + 1;
-      return { ...state, sessions: [...state.sessions, newSession(template, action.id, action.date, position)] };
+      const session = newSession(template, action.id, action.place, endOf(state.sessions, action.place));
+      return { ...state, sessions: [...state.sessions, session] };
     }
 
-    case "session/move": {
-      const moving = state.sessions.find((s) => s.id === action.id);
-      if (!moving) return state;
-      // Renumber the day it lands on (with it slotted in) and the day it left, so both stay 0, 1, 2…
-      const target = sessionsOn(state.sessions, action.date).filter((s) => s.id !== moving.id);
-      const index = clamp(action.index ?? target.length, 0, target.length);
-      target.splice(index, 0, moving);
-      const source = moving.date === action.date ? [] : sessionsOn(state.sessions, moving.date).filter((s) => s.id !== moving.id);
-      const positions = new Map<string, number>();
-      target.forEach((s, i) => positions.set(s.id, i));
-      source.forEach((s, i) => positions.set(s.id, i));
-      const ts = now();
-      return {
-        ...state,
-        sessions: state.sessions.map((s) => {
-          const position = positions.get(s.id);
-          const date = s.id === moving.id ? action.date : s.date;
-          if (position === undefined || (position === s.position && date === s.date)) return s;
-          return { ...s, date, position, updatedAt: ts };
-        }),
-      };
-    }
+    case "session/move":
+      return moveSession(state, action.id, action.place, action.index);
 
     case "session/delete":
       return { ...state, sessions: state.sessions.filter((s) => s.id !== action.id) };
 
-    case "session/setDone":
-      return mapSession(state, action.id, (s) => {
-        const next: Session = { ...s, completedAt: action.done ? now() : null };
+    case "session/setDone": {
+      const next = mapSession(state, action.id, (s) => {
+        const ticked: Session = { ...s, completedAt: action.done ? now() : null };
         // Ticking off a stopwatch session stops its clock and logs the time (unticking takes it off the graph).
-        return isStopwatch(s) ? withSet(stopClock(next, now()), (set) => ({ ...set, done: action.done })) : next;
+        return isStopwatch(s) ? withSet(stopClock(ticked, now()), (set) => ({ ...set, done: action.done })) : ticked;
       });
+      return action.done ? putOnToday(next, action.id) : next;
+    }
 
     case "session/setNotes":
       return mapSession(state, action.id, (s) => ({ ...s, notes: action.notes }));
@@ -141,9 +188,10 @@ export function reducer(state: AppData, action: Action): AppData {
 
     case "stopwatch/finish": {
       const ts = now();
-      return mapSession(state, action.id, (s) =>
+      const next = mapSession(state, action.id, (s) =>
         withSet(stopClock(s, ts), (set) => ({ ...set, done: true }), { completedAt: ts }),
       );
+      return putOnToday(next, action.id);
     }
 
     case "set/add":
@@ -191,6 +239,28 @@ export function reducer(state: AppData, action: Action): AppData {
           ? state.journal.map((e) => (e.date === action.date ? { ...e, text: action.text, updatedAt: ts } : e))
           : [...state.journal, { date: action.date, text: action.text, createdAt: ts, updatedAt: ts }],
       };
+    }
+
+    case "cycle/create":
+      return { ...state, cycles: [...state.cycles, newCycle(action.startDate, action.blocks)] };
+
+    case "cycle/delete": {
+      const cycle = state.cycles.find((c) => c.id === action.id);
+      if (!cycle) return state;
+      const unplaced = new Set(unplacedIn(cycle, state.sessions));
+      return {
+        ...state,
+        cycles: state.cycles.filter((c) => c.id !== action.id),
+        sessions: state.sessions.filter((s) => !unplaced.has(s)),
+      };
+    }
+
+    case "cycle/copyWeek": {
+      const planned = sessionsInWeek(state.sessions, action.from);
+      const copies = action.to
+        .filter((week) => sessionsInWeek(state.sessions, week).length === 0)
+        .flatMap((week) => planned.map((s, i) => repeatSession(s, inWeekOf(week), i)));
+      return { ...state, sessions: [...state.sessions, ...copies] };
     }
   }
 }
