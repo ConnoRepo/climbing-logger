@@ -99,6 +99,13 @@ export default function AccountScreen() {
           </>
         )}
 
+        {/* In the middle, so it's in view whichever button failed. */}
+        {!!error && (
+          <AppText variant="note" color={colors.danger} align="center" accessibilityRole="alert">
+            {error}
+          </AppText>
+        )}
+
         <Box border="thin" fill="fillLight" style={{ padding: space.md, gap: space.sm }}>
           <AppText variant="label" align="center">
             Export my data
@@ -141,12 +148,6 @@ export default function AccountScreen() {
             </AppText>
           )}
         </Box>
-
-        {!!error && (
-          <AppText variant="note" color={colors.danger} align="center" accessibilityRole="alert">
-            {error}
-          </AppText>
-        )}
       </ScrollView>
     </SafeAreaView>
   );

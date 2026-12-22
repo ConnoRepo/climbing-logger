@@ -88,6 +88,7 @@ export function BoardLog({ session }: { session: Session }) {
                   {[
                     set.climb.grade,
                     `${set.climb.angle}°`,
+                    ...(set.climb.mirrored ? ["mirrored"] : []),
                     formatCount(set.climb.tries, "try", "tries"),
                     formatTime(set.climb.loggedAt),
                   ].join(" · ")}

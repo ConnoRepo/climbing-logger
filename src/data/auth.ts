@@ -55,6 +55,11 @@ export function setAutoRefresh(active: boolean) {
   else auth?.stopAutoRefresh();
 }
 
+/** Whether there is a backend to sign in to. */
+export function hasAuth() {
+  return supabase() !== null;
+}
+
 export function requireAuth() {
   const client = supabase();
   if (!client) throw new Error("Supabase isn't set up yet (see docs/backend.md)");
