@@ -3,7 +3,7 @@ import { newId, now } from "@/data/ids";
 import { MAX_SETS, MEASURES, updateSetAt } from "@/data/measures";
 import { isStopwatch, newSession, sessionsOn, stopClock, withSet } from "@/data/sessions";
 import { newPrescription, newTemplate } from "@/data/templates";
-import type { AppData, Category, Prescription, Session, SetLog, WorkoutTemplate } from "@/data/types";
+import type { AppData, BoardSetup, Category, ClimbLog, Prescription, Session, SetLog, WorkoutTemplate } from "@/data/types";
 import type { DateKey } from "@/lib/dates";
 import { clamp } from "@/lib/math";
 
@@ -22,12 +22,17 @@ type Action =
   | { type: "session/setDone"; id: string; done: boolean }
   | { type: "session/setNotes"; id: string; notes: string }
   | { type: "session/setRest"; id: string; restSeconds: number }
+  | { type: "session/setBoard"; id: string; board: BoardSetup }
   // Stopwatch sessions
   | { type: "stopwatch/start" | "stopwatch/pause" | "stopwatch/finish"; id: string }
   // A session's sets
   | { type: "set/add"; sessionId: string }
   | { type: "set/removeLast"; sessionId: string }
   | { type: "set/update"; sessionId: string; setId: string; change: Partial<Omit<SetLog, "id">> }
+  // A board session's climbs, each kept as a set
+  | { type: "climb/log"; sessionId: string; sent: boolean; climb: Omit<ClimbLog, "loggedAt"> }
+  | { type: "climb/update"; sessionId: string; setId: string; sent?: boolean; change?: Partial<Pick<ClimbLog, "tries" | "notes">> }
+  | { type: "climb/delete"; sessionId: string; setId: string }
   // Journal
   | { type: "journal/set"; date: DateKey; text: string };
 
@@ -118,6 +123,9 @@ export function reducer(state: AppData, action: Action): AppData {
         prescription: { ...s.prescription, restSeconds: action.restSeconds },
       }));
 
+    case "session/setBoard":
+      return mapSession(state, action.id, (s) => ({ ...s, prescription: { ...s.prescription, board: action.board } }));
+
     // A finished session can be started again: it carries on from the time it logged.
     case "stopwatch/start":
       return mapSession(state, action.id, (s) =>
@@ -150,6 +158,25 @@ export function reducer(state: AppData, action: Action): AppData {
         const index = s.sets.findIndex((set) => set.id === action.setId);
         return index < 0 ? s : { ...s, sets: updateSetAt(s.sets, index, action.change) };
       });
+
+    case "climb/log":
+      return mapSession(state, action.sessionId, (s) => ({
+        ...s,
+        sets: [...s.sets, { id: newId(), done: action.sent, climb: { ...action.climb, loggedAt: now() } }],
+      }));
+
+    case "climb/update":
+      return mapSession(state, action.sessionId, (s) => ({
+        ...s,
+        sets: s.sets.map((set) =>
+          set.id === action.setId && set.climb
+            ? { ...set, done: action.sent ?? set.done, climb: { ...set.climb, ...action.change } }
+            : set,
+        ),
+      }));
+
+    case "climb/delete":
+      return mapSession(state, action.sessionId, (s) => ({ ...s, sets: s.sets.filter((set) => set.id !== action.setId) }));
 
     case "journal/set": {
       const ts = now();

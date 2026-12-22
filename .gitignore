@@ -44,3 +44,6 @@ example
 
 # mcp settings
 *.mcp.json
+
+# climb data built by `npm run boards`, not ours to republish
+/src/data/boards/tension.json

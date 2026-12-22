@@ -6,7 +6,7 @@ import type { Category, Measure } from "./types";
  * max hangs (time) and weighted pick-ups (reps).
  */
 export const CATEGORIES: { id: Category; label: string; measures: Measure[] }[] = [
-  { id: "climbing", label: "Climbing", measures: ["climbs", "stopwatch"] },
+  { id: "climbing", label: "Climbing", measures: ["climbs", "board", "stopwatch"] },
   { id: "fingers", label: "Fingers", measures: ["intervals", "time", "reps"] },
   { id: "workout", label: "Workout", measures: ["reps", "time"] },
   { id: "mobility", label: "Mobility", measures: ["time", "reps"] },

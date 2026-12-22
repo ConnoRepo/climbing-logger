@@ -4,7 +4,7 @@ import Svg, { Line, Polyline } from "react-native-svg";
 
 import { AppText, Box } from "@/components/ui";
 import { borders, colors, space, type } from "@/constants/theme";
-import { formatDuration, formatWeight } from "@/data/format";
+import { formatCount, formatDuration, formatWeight } from "@/data/format";
 import type { HistoryPoint } from "@/data/progress";
 import type { HistoryKind } from "@/data/types";
 import { addDays, daysBetween, formatAxisDate, formatShortDate, toKey, type DateKey } from "@/lib/dates";
@@ -75,6 +75,15 @@ const WEIGHT_SCALE: GraphScale = {
   empty: "No weight logged in the last 4 weeks.\nCheck off sets to start the graph.",
 };
 
+/** V-points, from `pointsHistory`. From 0 up to 5 past the most. */
+const POINTS_SCALE: GraphScale = {
+  axis: (points) => withTicks(Math.max(...points) + 5, 0, [5, 10, 20, 25, 50, 100, 200, 500]),
+  tickLabel: (points) => `${points}`,
+  valueLabel: (points) => formatCount(points, "V-point", "V-points"),
+  best: "most",
+  empty: "Nothing sent in the last 4 weeks.\nLog a send to start the graph.",
+};
+
 /** Session length in minutes, from `durationHistory`. From 0 up to 15 minutes past the longest. */
 const DURATION_SCALE: GraphScale = {
   axis: (minutes) => withTicks(Math.max(...minutes) + 15, 0, [15, 30, 60, 90, 120, 180, 240]),
@@ -87,6 +96,7 @@ const DURATION_SCALE: GraphScale = {
 /** Each kind of history graph's scale (see MEASURES' `history`). */
 export const SCALES: Record<HistoryKind, GraphScale> = {
   weight: WEIGHT_SCALE,
+  points: POINTS_SCALE,
   duration: DURATION_SCALE,
 };
 

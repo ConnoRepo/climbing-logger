@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import type { ComponentType } from "react";
 
 import { AppText } from "@/components/ui";
+import { BoardTimer } from "@/components/workout/board-timer";
 import { SetsTimer } from "@/components/workout/sets-timer";
 import { StopwatchTimer } from "@/components/workout/stopwatch-timer";
 import type { TimerProps } from "@/components/workout/timer-layout";
@@ -13,6 +14,7 @@ import { useLog } from "@/store/log";
 /** How each kind of session is run; all of them are built on TimerLayout. */
 const TIMERS: Record<SessionKind, ComponentType<TimerProps>> = {
   sets: SetsTimer,
+  board: BoardTimer,
   stopwatch: StopwatchTimer,
 };
 

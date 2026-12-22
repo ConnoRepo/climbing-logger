@@ -28,6 +28,14 @@ export const colors = {
   danger: "#E03B2F",
 } as const;
 
+/** Rings around a board climb's holds, in the colours the wall lights them. */
+export const holdColors = {
+  start: "#00B800",
+  hand: "#0066FF",
+  finish: "#FF0000",
+  foot: "#FF00FF",
+} as const;
+
 export const fonts = {
   regular: "Inter_400Regular",
   semiBold: "Inter_600SemiBold",

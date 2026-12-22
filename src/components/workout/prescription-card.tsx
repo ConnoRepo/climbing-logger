@@ -6,6 +6,7 @@ import { formatPrescription } from "@/data/format";
 import { MEASURES, fieldLabel, updateSetAt } from "@/data/measures";
 import type { Measure, Prescription, SetValues } from "@/data/types";
 
+import { BoardFields } from "./board-fields";
 import { SetList } from "./set-list";
 
 type PrescriptionCardProps = {
@@ -50,6 +51,8 @@ export function PrescriptionCard({ prescription: p, measures, onChange }: Prescr
           ))}
         </View>
       )}
+
+      {spec.usesBoard && <BoardFields board={p.board} onChange={(board) => onChange({ board })} />}
 
       {/* A stopwatch has nothing to plan: it just counts up. */}
       {spec.kind === "sets" && (

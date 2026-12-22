@@ -70,6 +70,7 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="add-workout" options={{ presentation: "fullScreenModal", headerShown: false }} />
       <Stack.Screen name="template/[id]" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="session/[id]" options={{ title: "" }} />
+      <Stack.Screen name="climb/[id]" options={{ title: "" }} />
       <Stack.Screen name="timer/[id]" options={{ title: "", animation: "slide_from_right" }} />
     </Stack>
   );

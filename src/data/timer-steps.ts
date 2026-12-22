@@ -52,8 +52,9 @@ export function buildSteps(session: Session): TimerStep[] {
         // the day has no plan, so it times the hangs it was given.
         steps.push(...repSteps(base, "Hang", Math.max(1, p.sets[i]?.reps ?? set.reps ?? 1), p.onSeconds ?? 0, p.offSeconds));
         break;
+      case "board":
       case "stopwatch":
-        // Counts up on its own screen instead (see StopwatchTimer).
+        // Run on their own screens instead (see BoardTimer and StopwatchTimer).
         break;
       default:
         p.measure satisfies never;

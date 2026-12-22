@@ -1,3 +1,4 @@
+import { DEFAULT_BOARD } from "./boards";
 import type { HistoryKind, Measure, Prescription, SessionKind, SetValues } from "./types";
 
 /** Most sets a workout can have, planned or logged. */
@@ -32,6 +33,8 @@ type MeasureSpec = {
   setFields: FieldSpec[];
   usesGrade: boolean;
   usesPerSide: boolean;
+  /** Climbed on a board, which its card picks. */
+  usesBoard: boolean;
   /**
    * Rest between the reps of a set (offSeconds) gets its own box under the card, beside
    * rest between sets, once a set has more than one rep. Intervals edits its Off in the card.
@@ -55,6 +58,7 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
     setFields: [FIELDS.reps, FIELDS.weight],
     usesGrade: false,
     usesPerSide: true,
+    usesBoard: false,
     restBetweenReps: false,
     defaults: { sets: repeatSet(3, { reps: 8 }), restSeconds: 120 },
   },
@@ -67,6 +71,7 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
     setFields: [FIELDS.weight, FIELDS.hold, FIELDS.reps],
     usesGrade: false,
     usesPerSide: true,
+    usesBoard: false,
     restBetweenReps: true,
     defaults: { sets: repeatSet(2, { seconds: 30, reps: 1 }), offSeconds: 3, restSeconds: 30 },
   },
@@ -78,6 +83,7 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
     setFields: [FIELDS.hangs, FIELDS.weight],
     usesGrade: false,
     usesPerSide: false,
+    usesBoard: false,
     restBetweenReps: false,
     defaults: { sets: repeatSet(3, { reps: 6 }), onSeconds: 7, offSeconds: 3, edgeMm: 20, restSeconds: 180 },
   },
@@ -89,8 +95,22 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
     setFields: [FIELDS.problems],
     usesGrade: true,
     usesPerSide: false,
+    usesBoard: false,
     restBetweenReps: false,
     defaults: { sets: repeatSet(4, { reps: 4 }), restSeconds: 180 },
+  },
+  // Open-ended too, but logged climb by climb: each one done adds a set.
+  board: {
+    label: "Board",
+    kind: "board",
+    history: "points",
+    sharedFields: [],
+    setFields: [],
+    usesGrade: false,
+    usesPerSide: false,
+    usesBoard: true,
+    restBetweenReps: false,
+    defaults: { sets: [], board: DEFAULT_BOARD },
   },
   // An open-ended session: one clock that counts up until it's finished. Its time is logged
   // on its one set (seconds), so there's nothing to plan.
@@ -102,6 +122,7 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
     setFields: [],
     usesGrade: false,
     usesPerSide: false,
+    usesBoard: false,
     restBetweenReps: false,
     defaults: { sets: [{}] },
   },

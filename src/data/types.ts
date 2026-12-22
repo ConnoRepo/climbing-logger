@@ -10,17 +10,29 @@ import type { DateKey } from "@/lib/dates";
 export type Category = "climbing" | "fingers" | "workout" | "mobility";
 
 /** How one set of a workout is measured. */
-export type Measure = "reps" | "time" | "intervals" | "climbs" | "stopwatch";
+export type Measure = "reps" | "time" | "intervals" | "climbs" | "board" | "stopwatch";
 
 /**
- * How a session is run and logged: set by set with the step timer, or as one clock
- * counting up. Every measure is one of these (see MEASURES); the screens are the same
- * bones for both, with each kind plugging in its own card and timer.
+ * How a session is run and logged: set by set with the step timer, climb by climb on a
+ * board, or as one clock counting up. Every measure is one of these (see MEASURES); the
+ * screens are the same bones for all, with each kind plugging in its own card and timer.
  */
-export type SessionKind = "sets" | "stopwatch";
+export type SessionKind = "sets" | "board" | "stopwatch";
 
-/** What a workout's history graph plots: the heaviest weight each day, or how long it lasted. */
-export type HistoryKind = "weight" | "duration";
+/** What a workout's history graph plots each day: the heaviest weight, V-points climbed, or how long it lasted. */
+export type HistoryKind = "weight" | "points" | "duration";
+
+/** The boards there are climbs for (see LAYOUTS). */
+export type BoardLayout = "tb2-mirror" | "tb2-spray";
+
+/** Which board, and how it's set. */
+export type BoardSetup = {
+  layout: BoardLayout;
+  /** One of BOARD_SIZES. */
+  size: number;
+  /** Degrees past vertical. */
+  angle: number;
+};
 
 type Timestamps = { createdAt: string; updatedAt: string };
 
@@ -50,6 +62,8 @@ export type Prescription = {
   edgeMm?: number;
   /** Stored as entered ("V4", "V2–V4"), never converted between scales. */
   grade?: string;
+  /** board: the wall it's climbed on */
+  board?: BoardSetup;
   /** Rest between sets. */
   restSeconds?: number;
   notes?: string;
@@ -64,8 +78,25 @@ export type WorkoutTemplate = Timestamps & {
   deletedAt: string | null;
 };
 
-/** One set as it was done. */
-export type SetLog = SetValues & { id: string; done: boolean };
+/**
+ * A climb done on a board. Its name and grade are copied from the catalog, so newer climb
+ * data never changes what was logged.
+ */
+export type ClimbLog = {
+  climbId: string;
+  name: string;
+  grade: string;
+  angle: number;
+  /** Climbed as its mirror image. */
+  mirrored: boolean;
+  /** Goes it took, the send included. */
+  tries: number;
+  loggedAt: string;
+  notes: string;
+};
+
+/** One set as it was done. On a board each set is one climb, and `done` means it was sent. */
+export type SetLog = SetValues & { id: string; done: boolean; climb?: ClimbLog };
 
 /** A template added to a day: a full copy, edited independently from then on. */
 export type Session = Timestamps & {
@@ -78,9 +109,12 @@ export type Session = Timestamps & {
   /** Copied from the template, so a day's row needs nothing else. */
   name: string;
   category: Category;
-  /** The template's prescription when it was added. Only its rest can be changed on the day. */
+  /** The template's prescription when it was added. Only its rest and board can be changed on the day. */
   prescription: Prescription;
-  /** Set i was planned as `prescription.sets[i]`; sets are only added or removed at the end. */
+  /**
+   * Set i was planned as `prescription.sets[i]`; sets are only added or removed at the end.
+   * A board session plans none, so any of its climbs can be removed.
+   */
   sets: SetLog[];
   completedAt: string | null;
   /** Stopwatch sessions: when the clock was last started; null while it's stopped. */

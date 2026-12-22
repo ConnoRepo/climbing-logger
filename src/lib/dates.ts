@@ -73,3 +73,8 @@ export function formatWeekRange(week: DateKey[]) {
   const end = first.getMonth() === last.getMonth() ? `${last.getDate()}` : `${MONTHS[last.getMonth()]} ${last.getDate()}`;
   return `${MONTHS[first.getMonth()]} ${first.getDate()} – ${end}`;
 }
+
+/** The time of day an ISO timestamp fell at: "6:42 PM". */
+export function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
