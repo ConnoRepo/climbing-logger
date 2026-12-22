@@ -13,6 +13,7 @@ export function AngleStepper({ value, onChange }: { value: number; onChange: (an
   return (
     <Stepper
       label="angle"
+      unit="°"
       value={value}
       step={ANGLE.step}
       min={ANGLE.min}
@@ -34,7 +35,7 @@ export function BoardFields({ board = DEFAULT_BOARD, onChange }: BoardFieldsProp
         <Pills options={SIZE_OPTIONS} selected={String(board.size)} onSelect={(size) => onChange({ ...board, size: Number(size) })} />
       </View>
       <View style={{ gap: 4, alignItems: "center" }}>
-        <AppText variant="note">Angle (°)</AppText>
+        <AppText variant="note">Angle</AppText>
         <AngleStepper value={board.angle} onChange={(angle) => onChange({ ...board, angle })} />
       </View>
     </View>

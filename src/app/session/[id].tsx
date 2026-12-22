@@ -2,16 +2,14 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText, Button, Pager } from "@/components/ui";
+import { AppText, Pager } from "@/components/ui";
 import { HistoryWithNotes } from "@/components/workout/history-with-notes";
 import { SessionLog } from "@/components/workout/session-log";
-import { borders, colors, space, type } from "@/constants/theme";
+import { StartButton } from "@/components/workout/start-button";
+import { colors, space, type } from "@/constants/theme";
 import { isStarted, KIND_LABEL, sessionKind } from "@/data/sessions";
 import { formatShortDate } from "@/lib/dates";
 import { useLog } from "@/store/log";
-
-/** The Start button's height: compact, so the log and history above get the room. */
-const START_HEIGHT = 60;
 
 /**
  * One day's copy of a workout: log what was actually done, or start the timer. The same
@@ -70,11 +68,8 @@ export default function SessionScreen() {
           alignItems: "center",
         }}
       >
-        <Button
-          label={isStarted(session) ? "Continue" : "Start"}
-          variant="fill"
-          textVariant="header"
-          style={{ width: "85%", height: START_HEIGHT, backgroundColor: colors.go, borderWidth: borders.thick, borderColor: colors.ink }}
+        <StartButton
+          started={isStarted(session)}
           onPress={() => router.push({ pathname: "/timer/[id]", params: { id: session.id } })}
         />
       </View>

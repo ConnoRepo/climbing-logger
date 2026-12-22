@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { GestureDetector, type GestureType } from "react-native-gesture-handler";
 
-import { CATEGORY_ICONS, WorkoutRow } from "@/components/ui";
+import { workoutIcon, WorkoutRow } from "@/components/ui";
 import { sessionSummary } from "@/data/format";
 import type { Session } from "@/data/types";
 import { useLog } from "@/store/log";
@@ -46,7 +46,7 @@ export function SessionRow({
     <WorkoutRow
       title={session.name}
       subtitle={sessionSummary(session)}
-      icon={CATEGORY_ICONS[session.category]}
+      icon={workoutIcon(session.category, session.prescription.measure)}
       done={!!session.completedAt}
       onToggle={onToggle}
       onOpen={() => router.push({ pathname: "/session/[id]", params: { id: session.id } })}

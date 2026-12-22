@@ -1,18 +1,21 @@
 import { createContext, useCallback, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
-import { climbStats, sentClimbIds } from "@/data/climbs";
+import type { NewWorkoutOption } from "@/data/categories";
+import { climbStats, sentAngles } from "@/data/climbs";
+import { currentCycle, unplacedIn } from "@/data/cycles";
 import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
 import { parseExport } from "@/data/import";
 import { FAKE_POINTS, HISTORY, SHOW_FAKE_POINTS, notesHistory, withFakePoints } from "@/data/progress";
 import { seedData } from "@/data/seed";
-import { sessionsOn } from "@/data/sessions";
+import { inWeekOf, onDay, sessionsAt, sessionsInWeek, type Place } from "@/data/sessions";
 import { loadState, saveState, setAside, type LoadResult } from "@/data/storage";
 import type {
   AppData,
+  Block,
   BoardSetup,
-  Category,
   ClimbLog,
+  Cycle,
   HistoryKind,
   Prescription,
   Session,
@@ -23,7 +26,7 @@ import { toKey, type DateKey } from "@/lib/dates";
 
 import { reducer } from "./reducer";
 
-const EMPTY: AppData = { templates: [], sessions: [], journal: [] };
+const EMPTY: AppData = { templates: [], sessions: [], journal: [], cycles: [] };
 const SAVE_DELAY_MS = 400;
 
 function useLogState() {
@@ -73,9 +76,15 @@ function useLogState() {
     selectDate,
 
     // Reads
-    sessionsFor: (date: DateKey) => sessionsOn(data.sessions, date),
-    /** Planned but not on a day yet. */
-    unscheduled: sessionsOn(data.sessions, null),
+    sessionsFor: (date: DateKey) => sessionsAt(data.sessions, onDay(date)),
+    /** Planned for the week containing `date`, but not on a day yet. */
+    unscheduledFor: (date: DateKey) => sessionsAt(data.sessions, inWeekOf(date)),
+    /** Every session in the week starting on `sunday`, on a day or not. */
+    sessionsInWeek: (sunday: DateKey) => sessionsInWeek(data.sessions, sunday),
+    /** The training cycle on the calendar, if there is one; it may be over. */
+    cycle: currentCycle(data.cycles),
+    /** How many workouts deleting a cycle takes with it. */
+    unplacedCount: (cycle: Cycle) => unplacedIn(cycle, data.sessions).length,
     session: (id: string) => data.sessions.find((s) => s.id === id),
     /** Every workout that hasn't been deleted. */
     templates,
@@ -88,8 +97,8 @@ function useLogState() {
     },
     /** A board session's sends, V-points and so on. */
     climbStats: (session: Session) => climbStats(session, data.sessions),
-    /** Every climb sent in any session, by its id. */
-    sentClimbs: () => sentClimbIds(data.sessions),
+    /** The angles each climb was sent at in every session but this one, by its id. */
+    sentElsewhere: (session: Session) => sentAngles(data.sessions.filter((s) => s.id !== session.id)),
     /** Notes from every session of a workout, newest first. */
     notesHistory: (templateId: string) => notesHistory(data.sessions, templateId),
 
@@ -105,9 +114,9 @@ function useLogState() {
 
     // Templates
     /** A new workout, named "New Fingers" and so on unless `name` is given. */
-    createTemplate: (category: Category, name?: string) => {
+    createTemplate: ({ category, measure, label }: NewWorkoutOption, name = "") => {
       const id = newId();
-      dispatch({ type: "template/create", id, category, name });
+      dispatch({ type: "template/create", id, category, measure, name: name.trim() || `New ${label}` });
       return id;
     },
     renameTemplate: (id: string, name: string) => dispatch({ type: "template/rename", id, name }),
@@ -116,16 +125,15 @@ function useLogState() {
     deleteTemplate: (id: string) => dispatch({ type: "template/delete", id }),
 
     // Sessions
-    /** Adds a copy of the template to a day, or to Unscheduled when `date` is null. */
-    schedule: (templateId: string, date: DateKey | null) => {
+    /** Adds a copy of the template to a day, or to a week's Unscheduled. */
+    schedule: (templateId: string, place: Place) => {
       const id = newId();
-      dispatch({ type: "session/schedule", id, templateId, date });
+      dispatch({ type: "session/schedule", id, templateId, place });
       return id;
     },
     deleteSession: (id: string) => dispatch({ type: "session/delete", id }),
-    /** Moves a session to a day (or back to Unscheduled with null), at `index` there or at the end. */
-    moveSession: (id: string, date: DateKey | null, index?: number) =>
-      dispatch({ type: "session/move", id, date, index }),
+    /** Moves a session to a day (or back to a week's Unscheduled), at `index` there or at the end. */
+    moveSession: (id: string, place: Place, index?: number) => dispatch({ type: "session/move", id, place, index }),
     setSessionDone: (id: string, done: boolean) => dispatch({ type: "session/setDone", id, done }),
     setSessionNotes: (id: string, notes: string) => dispatch({ type: "session/setNotes", id, notes }),
     setSessionRest: (id: string, restSeconds: number) => dispatch({ type: "session/setRest", id, restSeconds }),
@@ -152,6 +160,12 @@ function useLogState() {
 
     // Journal
     setJournal: (date: DateKey, text: string) => dispatch({ type: "journal/set", date, text }),
+
+    // Cycles
+    createCycle: (startDate: DateKey, blocks: Block[]) => dispatch({ type: "cycle/create", startDate, blocks }),
+    deleteCycle: (id: string) => dispatch({ type: "cycle/delete", id }),
+    /** Plans a week's workouts again in each of the `to` weeks that has none yet. */
+    copyWeek: (from: DateKey, to: DateKey[]) => dispatch({ type: "cycle/copyWeek", from, to }),
   };
 }
 

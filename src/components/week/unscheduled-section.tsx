@@ -11,7 +11,7 @@ type UnscheduledSectionProps = {
   renderSession: (session: Session) => ReactNode;
 };
 
-/** Workouts added from the week view land here, waiting to be put on a day. */
+/** The week's workouts waiting to be put on a day: added here, or planned for it on the calendar. */
 export function UnscheduledSection({ sessions, renderSession }: UnscheduledSectionProps) {
   return (
     <View style={{ gap: space.sm, minHeight: 80 }}>

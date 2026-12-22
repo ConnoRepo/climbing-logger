@@ -90,6 +90,18 @@ export function formatCount(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** " ×2" to follow a name, or nothing for just one. */
+export function times(n: number) {
+  return n > 1 ? ` ×${n}` : "";
+}
+
+/** A week at a glance: "Repeaters ×2, Max Session". */
+export function formatWorkouts(sessions: Session[]) {
+  const counts = new Map<string, number>();
+  for (const { name } of sessions) counts.set(name, (counts.get(name) ?? 0) + 1);
+  return [...counts].map(([name, n]) => `${name}${times(n)}`).join(", ");
+}
+
 /** "8", or "8/6/4" when the sets differ. */
 function joined(values: number[], show: (v: number) => string = String) {
   return values.every((v) => v === values[0]) ? show(values[0] ?? 0) : values.map(show).join("/");

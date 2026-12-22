@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
-import { AppText, LIST_SIDE } from "@/components/ui";
+import { LIST_SIDE } from "@/components/ui";
 import { space } from "@/constants/theme";
+import { inWeekOf, onDay } from "@/data/sessions";
 import type { Session } from "@/data/types";
-import { addDays, formatWeekRange, toKey, weekOf, type DateKey } from "@/lib/dates";
+import { addDays, formatWeek, toKey, weekOf, type DateKey } from "@/lib/dates";
 import { useLog } from "@/store/log";
 
 import { DayMarkers } from "./day-markers";
@@ -14,12 +15,13 @@ import { DraggableSession } from "./draggable-session";
 import { DropZone } from "./drop-zone";
 import { UnscheduledSection } from "./unscheduled-section";
 import { useSessionDrag } from "./use-session-drag";
+import { WeekNav } from "./week-nav";
 
 /** Drop zone 0 is Unscheduled; 1–7 are Sunday–Saturday. */
 const UNSCHEDULED = 0;
 
 /**
- * The whole week at once, Sunday to Saturday, with Unscheduled workouts on top.
+ * The whole week at once, Sunday to Saturday, with that week's Unscheduled workouts on top.
  * Days start collapsed; tap one to see its workouts. Put a workout on a day with its
  * day markers, or hold any workout and drag it to another day.
  */
@@ -39,18 +41,19 @@ export function WeeklyView() {
 
   /**
    * Puts a workout on a day (expanding it, so you can see where it went) or back in
-   * Unscheduled, at `index` among that day's other workouts or at the end.
+   * this week's Unscheduled, at `index` among that day's other workouts or at the end.
    */
   const place = (id: string, date: DateKey | null, index?: number) => {
     if (index === undefined && log.session(id)?.date === date) return;
-    log.moveSession(id, date, index);
+    log.moveSession(id, date ? onDay(date) : inWeekOf(week[0]), index);
     if (date) expand(date);
   };
 
+  const unscheduled = log.unscheduledFor(week[0]);
   const days = week.map((date) => log.sessionsFor(date));
   // The rows each drop zone is showing, in order: collapsed days show none.
   const rowIds = [
-    log.unscheduled.map((s) => s.id),
+    unscheduled.map((s) => s.id),
     ...week.map((date, i) => (expanded.has(date) ? days[i].map((s) => s.id) : [])),
   ];
 
@@ -64,16 +67,18 @@ export function WeeklyView() {
 
   return (
     <View style={{ flex: 1 }}>
-      <WeekNav
-        label={formatWeekRange(week)}
-        onPrevious={() => log.selectDate(addDays(log.selectedDate, -7))}
-        onNext={() => log.selectDate(addDays(log.selectedDate, 7))}
-      />
+      <View style={{ paddingHorizontal: LIST_SIDE, paddingTop: space.md }}>
+        <WeekNav
+          label={formatWeek(week[0])}
+          onPrevious={() => log.selectDate(addDays(log.selectedDate, -7))}
+          onNext={() => log.selectDate(addDays(log.selectedDate, 7))}
+        />
+      </View>
 
       <DragList drag={drag} contentContainerStyle={{ paddingTop: space.md, gap: space.md }}>
         <DropZone index={UNSCHEDULED} hover={drag.hover} onLayout={drag.registerZone}>
           <UnscheduledSection
-            sessions={log.unscheduled}
+            sessions={unscheduled}
             renderSession={(s) => (
               <View key={s.id} style={{ gap: space.xs }} onLayout={(e) => drag.registerRow(s.id, e.nativeEvent.layout)}>
                 {draggable(s)}
@@ -101,38 +106,5 @@ export function WeeklyView() {
         ))}
       </DragList>
     </View>
-  );
-}
-
-/** ‹ Sep 20 – 26 › */
-function WeekNav({ label, onPrevious, onNext }: { label: string; onPrevious: () => void; onNext: () => void }) {
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingHorizontal: LIST_SIDE,
-        paddingTop: space.md,
-      }}
-    >
-      <NavArrow symbol="‹" label="Previous week" onPress={onPrevious} />
-      <AppText variant="label">{label}</AppText>
-      <NavArrow symbol="›" label="Next week" onPress={onNext} />
-    </View>
-  );
-}
-
-function NavArrow({ symbol, label, onPress }: { symbol: string; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={12}
-      style={({ pressed }) => ({ paddingHorizontal: space.xs, opacity: pressed ? 0.4 : 1 })}
-    >
-      <AppText variant="heading">{symbol}</AppText>
-    </Pressable>
   );
 }

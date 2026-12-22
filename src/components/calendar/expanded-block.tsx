@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from "react";
-import { Modal, Pressable, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, type ReactNode } from "react";
+import { BackHandler, Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
   Easing,
   Extrapolation,
@@ -15,6 +16,10 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { AppText, Box } from "@/components/ui";
 import { borders, colors, space, type } from "@/constants/theme";
+import type { CycleBlock, CycleWeek } from "@/data/cycles";
+import { formatWorkouts } from "@/data/format";
+import { formatWeek, toKey, weekStart } from "@/lib/dates";
+import { useLog } from "@/store/log";
 
 export type Rect = { x: number; y: number; width: number; height: number };
 
@@ -24,6 +29,8 @@ const TIMING = { duration: 200, easing: Easing.out(Easing.cubic) };
 const WEEK_STAGGER_MS = 110;
 /** Each week drops this far into place as it fades in. */
 const WEEK_DROP = 12;
+/** Weeks share the frame's height, but get no shorter than this: a block with more scrolls. */
+const WEEK_MIN_HEIGHT = 112;
 const B = borders.thick;
 /** Matches the block card's title, so the grow starts seamlessly. */
 const TITLE_TOP = 4;
@@ -31,10 +38,11 @@ const TITLE_TOP = 4;
 const SIDE = space.xs;
 
 type ExpandedBlockProps = {
-  title: string;
-  weeks: string[];
-  /** Where the block card sits on screen; the frame grows out from here. */
+  block: CycleBlock;
+  /** Where the block card sits in the tab; the frame grows out from here. */
   from: Rect;
+  /** The size of the tab, which the open frame fills. */
+  area: { width: number; height: number };
   /** Called once the collapse has finished, to unmount. */
   onClosed: () => void;
 };
@@ -53,17 +61,19 @@ function frameAt(t: number, from: Rect, to: Rect) {
 const layer: ViewStyle = { position: "absolute", left: 0, top: 0, transformOrigin: "left top" };
 
 /**
- * A calendar block opened full screen: its ink border grows out over everything
- * until it frames the whole page, then its weeks cascade in. Closing plays it back.
- * The open frame stops inside the safe area, so its border never slides under the
- * status bar, home indicator or rounded screen corners; paper fades in around it.
+ * A calendar block opened over the tab: its ink border grows out until it frames the
+ * whole page, then its weeks cascade in. Closing plays it back. The open frame stops
+ * under the status bar and above the tab bar; paper fades in around it.
+ *
+ * It's drawn in the tab rather than in a Modal, which would cover the screens its weeks open.
  *
  * Everything moves with transforms only (no per-frame layout), so it stays smooth:
  * the paper is a full-screen sheet scaled down to the frame, the page inside it is
  * scaled back up so it holds still on screen, and each border edge is its own bar.
  */
-export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockProps) {
-  const { width, height } = useWindowDimensions();
+export function ExpandedBlock({ block, from, area, onClosed }: ExpandedBlockProps) {
+  const { width, height } = area;
+  const { label: title, weeks } = block;
   const insets = useSafeAreaInsets();
   const progress = useSharedValue(0);
   // Counts up through the weeks after the frame opens: week i shows as it goes from i to i + 1.
@@ -72,7 +82,7 @@ export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockPro
     x: SIDE,
     y: insets.top,
     width: width - SIDE * 2,
-    height: height - insets.top - insets.bottom,
+    height: height - insets.top - SIDE,
   };
 
   useEffect(() => {
@@ -85,14 +95,25 @@ export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockPro
     );
   }, [progress, cascade, weeks.length]);
 
-  const close = () => {
+  const close = useCallback(() => {
     cascade.set(withTiming(0, { duration: 150 }));
     progress.set(
       withTiming(0, TIMING, (finished) => {
         if (finished) scheduleOnRN(onClosed);
       }),
     );
-  };
+  }, [cascade, progress, onClosed]);
+
+  // Android's back button closes the block, while its tab is the one showing.
+  useFocusEffect(
+    useCallback(() => {
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        close();
+        return true;
+      });
+      return () => back.remove();
+    }, [close]),
+  );
 
   const sheet = useAnimatedStyle(() => {
     const f = frameAt(progress.value, from, to);
@@ -140,7 +161,7 @@ export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockPro
   const headerTop = to.y + B + space.xs;
 
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View style={[layer, { width, height, backgroundColor: colors.paper }, backdrop]} />
       <Animated.View style={[layer, { width, height, overflow: "hidden", backgroundColor: colors.paper }, sheet]}>
         <Animated.View style={[layer, { width, height }, page]}>
@@ -150,12 +171,13 @@ export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockPro
               paddingTop: headerTop + type.label.lineHeight + space.md,
               paddingBottom: height - (to.y + to.height) + B + space.md,
               paddingHorizontal: SIDE + B + space.sm,
-              gap: space.md,
             }}
           >
-            {weeks.map((label, i) => (
-              <Week key={label} label={label} index={i} cascade={cascade} />
-            ))}
+            <ScrollView contentContainerStyle={{ flexGrow: 1, gap: space.md }} showsVerticalScrollIndicator={false}>
+              {weeks.map((week, i) => (
+                <Week key={week.start} week={week} index={i} cascade={cascade} />
+              ))}
+            </ScrollView>
           </View>
 
           <FadeIn progress={progress} from={0.6} style={{ position: "absolute", left: SIDE + B + space.sm, top: headerTop }}>
@@ -176,7 +198,7 @@ export function ExpandedBlock({ title, weeks, from, onClosed }: ExpandedBlockPro
           {title}
         </AppText>
       </Animated.View>
-    </Modal>
+    </View>
   );
 }
 
@@ -197,20 +219,40 @@ function FadeIn({
   return <Animated.View style={[style, fade]}>{children}</Animated.View>;
 }
 
-/** One week's rectangle; fades in and drops into place when the cascade reaches it. */
-function Week({ label, index, cascade }: { label: string; index: number; cascade: SharedValue<number> }) {
+/** One week and what's planned in it; fades in and drops into place when the cascade reaches it. This week is shaded. */
+function Week({ week, index, cascade }: { week: CycleWeek; index: number; cascade: SharedValue<number> }) {
+  const planned = formatWorkouts(useLog().sessionsInWeek(week.start));
+  const isThisWeek = week.start === weekStart(toKey(new Date()));
   const style = useAnimatedStyle(() => {
     const t = interpolate(cascade.value, [index, index + 1], [0, 1], Extrapolation.CLAMP);
     return { opacity: t, transform: [{ translateY: (t - 1) * WEEK_DROP }] };
   });
 
   return (
-    <Animated.View style={[{ flex: 1 }, style]}>
-      <Box style={{ flex: 1 }}>
-        <AppText variant="label" align="center" style={{ marginTop: TITLE_TOP }}>
-          {label}
-        </AppText>
-      </Box>
+    <Animated.View style={[{ flexGrow: 1, minHeight: WEEK_MIN_HEIGHT }, style]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open Week ${week.number}, ${formatWeek(week.start)}`}
+        style={{ flex: 1 }}
+        onPress={() => router.push({ pathname: "/cycle/week/[start]", params: { start: week.start } })}
+      >
+        {({ pressed }) => (
+          <Box
+            fill={pressed ? "fill" : isThisWeek ? "fillLight" : "paper"}
+            style={{ flex: 1, paddingTop: TITLE_TOP, paddingHorizontal: space.sm, gap: 2 }}
+          >
+            <AppText variant="label" align="center">
+              Week {week.number}
+            </AppText>
+            <AppText variant="note" align="center">
+              {formatWeek(week.start)}
+            </AppText>
+            <AppText variant="note" color={planned ? colors.ink : colors.placeholder} align="center" numberOfLines={3}>
+              {planned || "Nothing planned"}
+            </AppText>
+          </Box>
+        )}
+      </Pressable>
     </Animated.View>
   );
 }

@@ -1,7 +1,13 @@
+import { weekStart, type DateKey } from "@/lib/dates";
+
 import { CATEGORIES } from "./categories";
+import { withCycles } from "./cycles";
 import { MEASURES } from "./measures";
-import { SCHEMA_VERSION, checkVersion } from "./schema";
+import { CYCLES_VERSION, checkVersion } from "./schema";
 import type { AppData, WorkoutTemplate } from "./types";
+
+/** Exports from before they carried a version are all this one. */
+const UNVERSIONED = 8;
 
 type Row = Record<string, unknown>;
 type Check = (value: unknown) => boolean;
@@ -13,6 +19,7 @@ const isFlag: Check = (v) => typeof v === "boolean";
 /** As `now()` writes them, so the later of two is also the greater string. */
 const isTime: Check = (v) => typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) && !Number.isNaN(Date.parse(v));
 const isDay: Check = (v) => typeof v === "string" && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v));
+const isSunday: Check = (v) => isDay(v) && weekStart(v as DateKey) === v;
 const isCategory: Check = (v) => CATEGORIES.some((c) => c.id === v);
 const isMeasure: Check = (v) => typeof v === "string" && Object.hasOwn(MEASURES, v);
 
@@ -58,11 +65,12 @@ const isTemplate = shape({
   deletedAt: orNull(isTime),
 });
 
-const isSession = shape({
+const isSessionRow = shape({
   ...timestamps,
   id: isText,
   templateId: isText,
   date: orNull(isDay),
+  week: orNull(isSunday),
   position: isNumber,
   name: isText,
   category: isCategory,
@@ -73,7 +81,18 @@ const isSession = shape({
   notes: isText,
 });
 
+/** On a day or waiting in a week, never both or neither: it would be shown twice, or nowhere. */
+const isSession: Check = (v) => isSessionRow(v) && isRow(v) && (v.date === null) !== (v.week === null);
+
 const isEntry = shape({ ...timestamps, date: isDay, text: isText });
+
+const isWeekCount: Check = (v) => Number.isInteger(v) && (v as number) >= 1;
+const isCycle = shape({
+  ...timestamps,
+  id: isText,
+  startDate: isSunday,
+  blocks: (v) => listOf(shape({ weeks: isWeekCount }))(v) && (v as unknown[]).length > 0,
+});
 
 /**
  * Reads a file made by `toJson`, or a copy of saved data that couldn't be opened. Throws, with a reason to
@@ -86,17 +105,20 @@ export function parseExport(text: string): AppData {
   } catch {
     throw new Error("It isn't a JSON file");
   }
-  // Exports from before they carried a version are all version 8.
-  if (isRow(file)) checkVersion(file.schemaVersion ?? SCHEMA_VERSION);
+  const version = isRow(file) ? (file.schemaVersion ?? UNVERSIONED) : UNVERSIONED;
+  checkVersion(version);
   const data = isRow(file) && isRow(file.data) ? file.data : file;
   if (!shape({ templates: Array.isArray, sessions: Array.isArray, journal: Array.isArray })(data)) {
     throw new Error("It isn't an export from this app");
   }
-  const { templates, sessions, journal } = data as AppData;
-  if (!templates.every(isTemplate) || !sessions.every(isSession) || !journal.every(isEntry)) {
-    throw new Error("Some of it is damaged, so nothing was imported");
+  const damaged = () => new Error("Some of it is damaged, so nothing was imported");
+  if (!(data as AppData).sessions.every(isRow)) throw damaged();
+  const { templates, sessions, journal, cycles } =
+    (version as number) < CYCLES_VERSION ? withCycles(data as AppData) : (data as AppData);
+  if (!templates.every(isTemplate) || !sessions.every(isSession) || !journal.every(isEntry) || !listOf(isCycle)(cycles)) {
+    throw damaged();
   }
-  return { templates, sessions, journal };
+  return { templates, sessions, journal, cycles };
 }
 
 /** Rows from both, by key; where both have one, the one changed last. */
@@ -132,5 +154,6 @@ export function mergeData(current: AppData, imported: AppData): AppData {
     templates: mergeRows(mine, theirs, (t) => t.id),
     sessions: mergeRows(current.sessions, sessions, (s) => s.id),
     journal: mergeRows(current.journal, imported.journal, (e) => e.date),
+    cycles: mergeRows(current.cycles, imported.cycles, (c) => c.id),
   };
 }

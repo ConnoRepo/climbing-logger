@@ -1,6 +1,6 @@
 /**
  * Workout data model. Each collection in AppData is one future backend table, and a
- * row's `prescription` and `sets` are JSON columns, always read and written with it.
+ * row's `prescription`, `sets` and `blocks` are JSON columns, always read and written with it.
  *
  * Row fields that can be absent are `T | null` (as a backend returns them); text is ""
  * when empty, never null. Fields inside the JSON columns are optional.
@@ -104,9 +104,11 @@ export type SetLog = SetValues & { id: string; done: boolean; climb?: ClimbLog }
 export type Session = Timestamps & {
   id: string;
   templateId: string;
-  /** The day it's on, or null while it's Unscheduled (planned for the week, not on a day yet). */
+  /** The day it's on, or null while it's Unscheduled (planned for a week, not on a day yet). */
   date: DateKey | null;
-  /** Order among the sessions on the same day (or in Unscheduled); lowest first. */
+  /** While it's Unscheduled: the Sunday of the week it's waiting in. Null once it's on a day, which says its week. */
+  week: DateKey | null;
+  /** Order among the sessions on the same day (or waiting in the same week); lowest first. */
   position: number;
   /** Copied from the template, so a day's row needs nothing else. */
   name: string;
@@ -128,8 +130,24 @@ export type Session = Timestamps & {
 /** One day's journal; the date is its key. */
 export type JournalEntry = Timestamps & { date: DateKey; text: string };
 
+/** Some weeks of a cycle, back to back. */
+export type Block = { weeks: number };
+
+/**
+ * A training cycle: blocks of weeks, one after another. Only its shape is kept here; what's planned in
+ * a week is the sessions waiting in it or on its days.
+ */
+export type Cycle = Timestamps & {
+  id: string;
+  /** The Sunday its first week starts on. */
+  startDate: DateKey;
+  /** In order; a JSON column. */
+  blocks: Block[];
+};
+
 export type AppData = {
   templates: WorkoutTemplate[];
   sessions: Session[];
   journal: JournalEntry[];
+  cycles: Cycle[];
 };

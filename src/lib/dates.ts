@@ -59,6 +59,11 @@ export function weekOf(key: DateKey): DateKey[] {
   );
 }
 
+/** The Sunday of the week containing `key`, which stands for that week. */
+export function weekStart(key: DateKey): DateKey {
+  return addDays(key, -fromKey(key).getDay());
+}
+
 /** One letter per day, Sunday first: the week view's day markers. */
 export const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 
@@ -67,11 +72,17 @@ export function weekdayName(key: DateKey) {
   return WEEKDAYS[fromKey(key).getDay()];
 }
 
-/** "Sep 20 – 26", or "Sep 27 – Oct 3" when the week crosses a month. */
-export function formatWeekRange(week: DateKey[]) {
-  const [first, last] = [fromKey(week[0]), fromKey(week[week.length - 1])];
-  const end = first.getMonth() === last.getMonth() ? `${last.getDate()}` : `${MONTHS[last.getMonth()]} ${last.getDate()}`;
+/** "Sep 20 – 26", or "Sep 27 – Oct 3" when it crosses a month. */
+export function formatDateRange(from: DateKey, to: DateKey) {
+  const [first, last] = [fromKey(from), fromKey(to)];
+  const sameMonth = first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear();
+  const end = sameMonth ? `${last.getDate()}` : `${MONTHS[last.getMonth()]} ${last.getDate()}`;
   return `${MONTHS[first.getMonth()]} ${first.getDate()} – ${end}`;
+}
+
+/** formatDateRange for the week starting on `sunday`. */
+export function formatWeek(sunday: DateKey) {
+  return formatDateRange(sunday, addDays(sunday, 6));
 }
 
 /** The time of day an ISO timestamp fell at: "6:42 PM". */

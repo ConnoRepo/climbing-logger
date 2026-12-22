@@ -6,10 +6,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AppText, Button, TextField } from "@/components/ui";
 import { PrescriptionCard } from "@/components/workout/prescription-card";
 import { RestBox } from "@/components/workout/rest-box";
+import { StartButton } from "@/components/workout/start-button";
 import { colors, space } from "@/constants/theme";
-import { categoryInfo } from "@/data/categories";
+import { categoryInfo, switchableMeasures } from "@/data/categories";
 import { MEASURES, restsBetweenReps } from "@/data/measures";
+import { isStarted, onDay } from "@/data/sessions";
 import type { Prescription, WorkoutTemplate } from "@/data/types";
+import { toKey } from "@/lib/dates";
 import { useLog } from "@/store/log";
 
 /** Edits a saved workout. Days it was already added to keep their own copy. */
@@ -24,7 +27,10 @@ export default function TemplateEditor() {
       </View>
 
       {template ? (
-        <Editor template={template} />
+        <>
+          <Editor template={template} />
+          {MEASURES[template.prescription.measure].usesBoard && <StartToday template={template} />}
+        </>
       ) : (
         <AppText variant="label" align="center" style={{ marginTop: space.xl }}>
           This workout was deleted.
@@ -43,6 +49,7 @@ function Editor({ template }: { template: WorkoutTemplate }) {
   return (
     // The field being typed in scrolls up to sit just above the keyboard.
     <ScrollView
+      style={{ flex: 1 }}
       contentContainerStyle={{ paddingHorizontal: space.md, paddingVertical: space.md, gap: space.md }}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
@@ -60,7 +67,7 @@ function Editor({ template }: { template: WorkoutTemplate }) {
         </AppText>
       </View>
 
-      <PrescriptionCard prescription={p} measures={categoryInfo(template.category).measures} onChange={update} />
+      <PrescriptionCard prescription={p} measures={switchableMeasures(template.category, p.measure)} onChange={update} />
       {/* A stopwatch session has no sets to rest between. */}
       {MEASURES[p.measure].kind === "sets" && (
         <RestBox value={p.restSeconds} onChange={(restSeconds) => update({ restSeconds })} />
@@ -71,7 +78,8 @@ function Editor({ template }: { template: WorkoutTemplate }) {
       )}
 
       <AppText variant="note" color={colors.placeholder} align="center">
-        Changes apply the next time you add this workout.{"\n"}Days it&apos;s already on keep their own copy.
+        {MEASURES[p.measure].usesBoard ? "Start adds it to today." : "Changes apply the next time you add this workout."}
+        {"\n"}Days it&apos;s already on keep their own copy.
       </AppText>
 
       <Pressable
@@ -88,5 +96,33 @@ function Editor({ template }: { template: WorkoutTemplate }) {
         </AppText>
       </Pressable>
     </ScrollView>
+  );
+}
+
+/**
+ * Goes straight from the workout to doing it: puts it on today and opens its timer. One already on
+ * today and not finished is carried on with, rather than adding another.
+ */
+function StartToday({ template }: { template: WorkoutTemplate }) {
+  const log = useLog();
+  const today = toKey(new Date());
+  const session = log.sessionsFor(today).find((s) => s.templateId === template.id && !s.completedAt);
+  const started = !!session && isStarted(session);
+  const { board } = template.prescription;
+
+  function start() {
+    const id = session?.id ?? log.schedule(template.id, onDay(today));
+    // One added earlier but not begun is climbed on the board shown here.
+    if (session && !started && board) log.setSessionBoard(id, board);
+    // Home is under the timer, so going back finds the session there.
+    log.selectDate(today);
+    router.dismissAll();
+    router.push({ pathname: "/timer/[id]", params: { id } });
+  }
+
+  return (
+    <View style={{ paddingHorizontal: space.md, paddingVertical: space.sm, alignItems: "center" }}>
+      <StartButton started={started} onPress={start} />
+    </View>
   );
 }

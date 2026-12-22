@@ -9,6 +9,8 @@ import type { Session } from "@/data/types";
 import { formatTime } from "@/lib/dates";
 import { useLog } from "@/store/log";
 
+import { FactGrid } from "./fact-grid";
+
 /** Tall enough for about three climbs; it grows into any room its card is given. */
 const LIST_HEIGHT = 190;
 
@@ -22,9 +24,11 @@ export function BoardLog({ session }: { session: Session }) {
   const stats = log.climbStats(session);
 
   const facts = [
-    { label: "V-points", value: String(stats.points) },
-    { label: "Sends", value: String(stats.sends) },
+    { label: "Total points", value: String(stats.points) },
+    { label: "New points", value: String(stats.newPoints) },
     { label: "Max grade", value: stats.maxGrade ?? "–" },
+    { label: "Sends", value: String(stats.sends) },
+    { label: "New sends", value: String(stats.newSends) },
     { label: "Flashes", value: String(stats.flashes) },
     { label: "Tries", value: String(stats.tries) },
     // One climb has no first-to-last time.
@@ -33,16 +37,7 @@ export function BoardLog({ session }: { session: Session }) {
 
   return (
     <Box style={{ flexGrow: 1, flexShrink: 1, padding: space.sm, gap: space.sm }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: space.xs }}>
-        {facts.map((f) => (
-          <View key={f.label} accessible style={{ width: "33.33%", alignItems: "center" }}>
-            <AppText variant="label">{f.value}</AppText>
-            <AppText variant="note" color={colors.placeholder}>
-              {f.label}
-            </AppText>
-          </View>
-        ))}
-      </View>
+      <FactGrid facts={facts} columns={3} />
 
       {stats.byGrade.length > 0 && (
         <AppText variant="note" align="center">

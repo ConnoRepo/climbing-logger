@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { SCHEMA_VERSION, checkVersion } from "./schema";
+import { withCycles } from "./cycles";
+import { BOARD_SESSION_VERSION, CYCLES_VERSION, SCHEMA_VERSION, checkVersion } from "./schema";
+import { withBoardSession } from "./templates";
 import type { AppData } from "./types";
 
 /** The only module that knows where data lives on the device. */
@@ -26,8 +28,12 @@ export async function loadState(): Promise<LoadResult> {
     if (raw === null) return { status: "empty" };
     const stored = JSON.parse(raw) as Stored;
     checkVersion(stored?.schemaVersion);
-    const { data } = stored;
+    const { schemaVersion } = stored;
+    let { data } = stored;
     if (![data?.templates, data?.sessions, data?.journal].every(Array.isArray)) throw new Error("Some of the data is missing");
+    if (schemaVersion < BOARD_SESSION_VERSION) data = withBoardSession(data);
+    if (schemaVersion < CYCLES_VERSION) data = withCycles(data);
+    if (!Array.isArray(data.cycles)) throw new Error("Some of the data is missing");
     return { status: "loaded", data };
   } catch (e) {
     console.warn("Failed to load saved data", e);
