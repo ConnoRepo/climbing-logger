@@ -18,6 +18,12 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 - Sets are only added or removed at the end, so `sets[i]` always lines up with `prescription.sets[i]`.
 - Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `storage.ts`.
 
+# Backend (Supabase)
+
+- The plan, its phases and the project setup are in `docs/backend.md`. Only sign-in is built so far.
+- An account is optional: every screen must work signed out, offline, and with no env vars set.
+- Only `src/data/supabase.ts` creates the client; components use `useAuth()`, never Supabase directly.
+
 # Code organization
 
 - `src/data/` is plain TypeScript: no React/React Native, and no imports from components, hooks or store
@@ -25,7 +31,8 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 - Helpers live with the record they work on: `templates.ts`, `sessions.ts`. Measure and category config
   lives in `measures.ts` / `categories.ts`; display text in `format.ts`. Constructors are named `newX`.
 - Every write is a reducer action in `src/store/reducer.ts` (`record/verb`; session actions take `id`,
-  set actions take `sessionId`), exposed as a method on `useLog()`, the app's one store.
+  set actions take `sessionId`), exposed as a method on `useLog()`, the one store for workout data.
+  `useAuth()` holds only who is signed in.
 - `components/ui/` are primitives and never read the store; screens and feature components do.
 - What differs between measures lives in `MEASURES` (flags, fields, defaults). Components read those
   flags, never `measure === "…"`. Where logic must branch on a measure or session kind, use a

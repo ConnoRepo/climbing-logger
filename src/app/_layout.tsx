@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { enableFreeze } from "react-native-screens";
 
 import { colors, fonts, radii } from "@/constants/theme";
+import { AuthProvider } from "@/store/auth";
 import { LogProvider, useLog } from "@/store/log";
 
 SplashScreen.preventAutoHideAsync();
@@ -32,9 +33,11 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <LogProvider>
-        <AppStack fontsReady={loaded || !!error} />
-      </LogProvider>
+      <AuthProvider>
+        <LogProvider>
+          <AppStack fontsReady={loaded || !!error} />
+        </LogProvider>
+      </AuthProvider>
     </GestureHandlerRootView>
   );
 }

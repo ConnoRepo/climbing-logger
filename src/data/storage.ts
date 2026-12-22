@@ -3,12 +3,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { AppData } from "./types";
 
 /**
- * The only module that knows where data lives. Swap this for backend sync later.
+ * The only module that knows where data lives on the device.
  * Bump SCHEMA_VERSION whenever AppData changes shape: saved data from another
  * version is dropped and the app starts from the seed (there's no real data yet).
  */
 const KEY = "climbing-app/state";
 const SCHEMA_VERSION = 7;
+
+/** Where supabase.ts keeps the signed-in session. */
+export const AUTH_KEY = "climbing-app/auth";
+export const authStorage = AsyncStorage;
 
 type Stored = { schemaVersion: number; data: AppData };
 
