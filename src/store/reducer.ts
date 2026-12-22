@@ -1,10 +1,9 @@
-import { categoryInfo, defaultMeasure } from "@/data/categories";
 import { newId, now } from "@/data/ids";
 import { mergeData } from "@/data/import";
 import { MAX_SETS, MEASURES, updateSetAt } from "@/data/measures";
 import { isStopwatch, newSession, sessionsOn, stopClock, withSet } from "@/data/sessions";
 import { newPrescription, newTemplate } from "@/data/templates";
-import type { AppData, BoardSetup, Category, ClimbLog, Prescription, Session, SetLog, WorkoutTemplate } from "@/data/types";
+import type { AppData, BoardSetup, Category, ClimbLog, Measure, Prescription, Session, SetLog, WorkoutTemplate } from "@/data/types";
 import type { DateKey } from "@/lib/dates";
 import { clamp } from "@/lib/math";
 
@@ -13,7 +12,7 @@ type Action =
   /** Adds data from an exported file. Its rows keep their own `updatedAt`, which says whose is newer. */
   | { type: "data/import"; data: AppData }
   // Templates
-  | { type: "template/create"; id: string; category: Category; name?: string }
+  | { type: "template/create"; id: string; category: Category; measure: Measure; name: string }
   | { type: "template/rename"; id: string; name: string }
   | { type: "template/updatePrescription"; id: string; patch: Partial<Prescription> }
   | { type: "template/delete"; id: string }
@@ -62,8 +61,7 @@ export function reducer(state: AppData, action: Action): AppData {
       return mergeData(state, action.data);
 
     case "template/create": {
-      const name = action.name?.trim() || `New ${categoryInfo(action.category).label}`;
-      const template = newTemplate(action.category, name, newPrescription(defaultMeasure(action.category)), action.id);
+      const template = newTemplate(action.category, action.name, newPrescription(action.measure), action.id);
       return { ...state, templates: [...state.templates, template] };
     }
 

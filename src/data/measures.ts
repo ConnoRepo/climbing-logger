@@ -33,7 +33,7 @@ type MeasureSpec = {
   setFields: FieldSpec[];
   usesGrade: boolean;
   usesPerSide: boolean;
-  /** Climbed on a board, which its card picks. */
+  /** Climbed on a board, which its card picks. Once it's set, the workout can be started from its own page. */
   usesBoard: boolean;
   /**
    * Rest between the reps of a set (offSeconds) gets its own box under the card, beside
@@ -101,7 +101,7 @@ export const MEASURES: Record<Measure, MeasureSpec> = {
   },
   // Open-ended too, but logged climb by climb: each one done adds a set.
   board: {
-    label: "Board",
+    label: "Board Session",
     kind: "board",
     history: "points",
     sharedFields: [],

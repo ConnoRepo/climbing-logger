@@ -3,7 +3,7 @@ export { Button } from "./button";
 export { Checkbox } from "./checkbox";
 export { DayPills } from "./day-pills";
 export { FLOATING_BAR_HEIGHT, FloatingBar } from "./floating-bar";
-export { CATEGORY_ICONS, Icon, type IconName } from "./icon";
+export { Icon, workoutIcon, type IconName } from "./icon";
 export { NotebookInput } from "./notebook-input";
 export { Pager } from "./pager";
 export { Pills } from "./pills";

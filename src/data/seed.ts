@@ -1,5 +1,5 @@
 import { repeatSet } from "./measures";
-import { newPrescription, newTemplate } from "./templates";
+import { newBoardSession, newPrescription, newTemplate } from "./templates";
 import type { AppData } from "./types";
 
 /** Starter templates. Placeholders to edit, not training advice. */
@@ -9,6 +9,7 @@ export function seedData(): AppData {
       newTemplate("climbing", "Volume Session", newPrescription("climbs")),
       newTemplate("climbing", "Max Session", newPrescription("climbs")),
       newTemplate("climbing", "Climbing Session", newPrescription("stopwatch")),
+      newBoardSession(),
       newTemplate("fingers", "Repeaters", newPrescription("intervals")),
       newTemplate("workout", "Strength Pull-Ups", {
         ...newPrescription("reps"),

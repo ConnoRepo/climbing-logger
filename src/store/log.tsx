@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
+import type { NewWorkoutOption } from "@/data/categories";
 import { climbStats, sentClimbIds } from "@/data/climbs";
 import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
@@ -11,7 +12,6 @@ import { loadState, saveState, setAside, type LoadResult } from "@/data/storage"
 import type {
   AppData,
   BoardSetup,
-  Category,
   ClimbLog,
   HistoryKind,
   Prescription,
@@ -105,9 +105,9 @@ function useLogState() {
 
     // Templates
     /** A new workout, named "New Fingers" and so on unless `name` is given. */
-    createTemplate: (category: Category, name?: string) => {
+    createTemplate: ({ category, measure, label }: NewWorkoutOption, name = "") => {
       const id = newId();
-      dispatch({ type: "template/create", id, category, name });
+      dispatch({ type: "template/create", id, category, measure, name: name.trim() || `New ${label}` });
       return id;
     },
     renameTemplate: (id: string, name: string) => dispatch({ type: "template/rename", id, name }),

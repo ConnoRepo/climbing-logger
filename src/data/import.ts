@@ -1,7 +1,10 @@
 import { CATEGORIES } from "./categories";
 import { MEASURES } from "./measures";
-import { SCHEMA_VERSION, checkVersion } from "./schema";
+import { checkVersion } from "./schema";
 import type { AppData, WorkoutTemplate } from "./types";
+
+/** Exports from before they carried a version are all this one. */
+const UNVERSIONED = 8;
 
 type Row = Record<string, unknown>;
 type Check = (value: unknown) => boolean;
@@ -86,8 +89,7 @@ export function parseExport(text: string): AppData {
   } catch {
     throw new Error("It isn't a JSON file");
   }
-  // Exports from before they carried a version are all version 8.
-  if (isRow(file)) checkVersion(file.schemaVersion ?? SCHEMA_VERSION);
+  if (isRow(file)) checkVersion(file.schemaVersion ?? UNVERSIONED);
   const data = isRow(file) && isRow(file.data) ? file.data : file;
   if (!shape({ templates: Array.isArray, sessions: Array.isArray, journal: Array.isArray })(data)) {
     throw new Error("It isn't an export from this app");

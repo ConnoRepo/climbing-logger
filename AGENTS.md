@@ -11,6 +11,8 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 - On a board (`measure: "board"`) each set is one logged climb: `done` means sent, and `climb` holds the
   rest, with its name and grade copied so newer climb data never changes history. Stats such as V-points
   are worked out in `climbs.ts`, never stored.
+- A board session is its own workout, listed under Climbing: a category's `separate` measures get their own
+  entry in "+ New" and can't be switched to or from. Its page has a Start button that goes straight to climbing.
 - One home per value. Don't store what can be derived: done is `completedAt !== null`, a set count is
   `sets.length`, a set's plan is `prescription.sets[i]`.
 - `prescription` and `sets` are JSON columns, read and written with their row; their fields are optional.
@@ -20,7 +22,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 - Sessions are snapshots: scheduling copies the template, and later template edits never touch them.
 - Sets are only added or removed at the end, so `sets[i]` always lines up with `prescription.sets[i]`.
   Board sessions plan no sets, so any of their climbs can be deleted.
-- Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `schema.ts`, and keep the old version in
+- Changing the shape of `AppData`, or changing saved data once as it loads (`storage.ts`): bump `SCHEMA_VERSION` in `schema.ts`, and keep the old version in
   `READABLE_VERSIONS` if its data still fits, or people can't open their logs. Update the checks in
   `import.ts` too.
 - Saved data that can't be opened is never overwritten: `LoadFailed` shows instead of the app, and nothing

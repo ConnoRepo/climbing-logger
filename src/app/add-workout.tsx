@@ -4,10 +4,10 @@ import { FlatList, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText, Box, Button, CATEGORY_ICONS, Icon, LIST_SIDE, Pills, TextField, WorkoutRow } from "@/components/ui";
+import { AppText, Box, Button, Icon, LIST_SIDE, Pills, TextField, workoutIcon, WorkoutRow } from "@/components/ui";
 import { SquareButton } from "@/components/workout/sheet-parts";
 import { borders, colors, space } from "@/constants/theme";
-import { CATEGORIES, categoryInfo } from "@/data/categories";
+import { CATEGORIES, categoryInfo, newWorkoutOptions, type NewWorkoutOption } from "@/data/categories";
 import { formatSummary } from "@/data/format";
 import { searchTemplates } from "@/data/templates";
 import type { Category, WorkoutTemplate } from "@/data/types";
@@ -25,11 +25,18 @@ function RowGap() {
 const HEADER_BUTTON = { width: 100 };
 const HEADER_TOP = space.xs;
 
+type NewMenuProps = {
+  top: number;
+  options: NewWorkoutOption[];
+  onPick: (option: NewWorkoutOption) => void;
+  onClose: () => void;
+};
+
 /**
- * The types a new workout can go in, dropping from a held-down "+ New" over the faded screen.
+ * The kinds of workout that can be made, dropping from a held-down "+ New" over the faded screen.
  * `top` is where the header's own "+ New" sits, so this one covers it exactly.
  */
-function NewMenu({ top, onPick, onClose }: { top: number; onPick: (category: Category) => void; onClose: () => void }) {
+function NewMenu({ top, options, onPick, onClose }: NewMenuProps) {
   return (
     <Animated.View entering={FadeIn.duration(150)} exiting={FadeOut.duration(150)} style={StyleSheet.absoluteFill}>
       {/* Tapping anywhere else closes it. */}
@@ -42,12 +49,12 @@ function NewMenu({ top, onPick, onClose }: { top: number; onPick: (category: Cat
       <View style={{ position: "absolute", top, right: LIST_SIDE, alignItems: "flex-end", gap: space.xs }}>
         <Button label="+ New" style={[HEADER_BUTTON, { backgroundColor: colors.fill }]} onPress={onClose} />
         <Box>
-          {CATEGORIES.map((c, i) => (
+          {options.map((o, i) => (
             <Pressable
-              key={c.id}
+              key={o.label}
               accessibilityRole="button"
-              accessibilityLabel={`New ${c.label} workout`}
-              onPress={() => onPick(c.id)}
+              accessibilityLabel={`New ${o.label}`}
+              onPress={() => onPick(o)}
               style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
@@ -60,8 +67,8 @@ function NewMenu({ top, onPick, onClose }: { top: number; onPick: (category: Cat
                 backgroundColor: pressed ? colors.fill : colors.paper,
               })}
             >
-              <Icon name={CATEGORY_ICONS[c.id]} size={32} />
-              <AppText variant="label">{c.label}</AppText>
+              <Icon name={workoutIcon(o.category, o.measure)} size={32} />
+              <AppText variant="label">{o.label}</AppText>
             </Pressable>
           ))}
         </Box>
@@ -83,8 +90,9 @@ export default function AddWorkout() {
   const [query, setQuery] = useState("");
   const [type, setType] = useState<Category>();
   const [added, setAdded] = useState<Record<string, number>>({});
-  const [choosingType, setChoosingType] = useState(false);
+  const [choosing, setChoosing] = useState(false);
 
+  const newOptions = newWorkoutOptions(type);
   const results = searchTemplates(templates, query, type);
   const searched = query.trim();
   const typeLabel = type && categoryInfo(type).label;
@@ -100,16 +108,16 @@ export default function AddWorkout() {
   }
 
   // A new workout goes in the selected type, named after the search if there is one.
-  // With no type selected, the menu asks which.
+  // With more than one kind to choose from, the menu asks which.
   function createNew() {
-    if (type) return open(createTemplate(type, searched));
+    if (newOptions.length === 1) return create(newOptions[0]);
     Keyboard.dismiss();
-    setChoosingType(true);
+    setChoosing(true);
   }
 
-  function createIn(category: Category) {
-    setChoosingType(false);
-    open(createTemplate(category, searched));
+  function create(option: NewWorkoutOption) {
+    setChoosing(false);
+    open(createTemplate(option, searched));
   }
 
   return (
@@ -144,7 +152,7 @@ export default function AddWorkout() {
           <WorkoutRow
             title={t.name}
             subtitle={added[t.id] ? `Added to ${date ? formatDayHeader(date) : "Unscheduled"}` : formatSummary(t.prescription)}
-            icon={CATEGORY_ICONS[t.category]}
+            icon={workoutIcon(t.category, t.prescription.measure)}
             onOpen={() => open(t.id)}
             accessory={<SquareButton label={`Add ${t.name}`} onPress={() => add(t)} />}
           />
@@ -169,8 +177,8 @@ export default function AddWorkout() {
         automaticallyAdjustKeyboardInsets
       />
 
-      {choosingType && (
-        <NewMenu top={insets.top + HEADER_TOP} onPick={createIn} onClose={() => setChoosingType(false)} />
+      {choosing && (
+        <NewMenu top={insets.top + HEADER_TOP} options={newOptions} onPick={create} onClose={() => setChoosing(false)} />
       )}
     </View>
   );
