@@ -20,8 +20,11 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
 - Sessions are snapshots: scheduling copies the template, and later template edits never touch them.
 - Sets are only added or removed at the end, so `sets[i]` always lines up with `prescription.sets[i]`.
   Board sessions plan no sets, so any of their climbs can be deleted.
-- Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `storage.ts`, and keep the old version in
-  `READABLE_VERSIONS` if its data still fits, or people lose their logs.
+- Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `schema.ts`, and keep the old version in
+  `READABLE_VERSIONS` if its data still fits, or people can't open their logs. Update the checks in
+  `import.ts` too.
+- Saved data that can't be opened is never overwritten: `LoadFailed` shows instead of the app, and nothing
+  is saved until it loads or is set aside.
 
 # Backend (Supabase)
 

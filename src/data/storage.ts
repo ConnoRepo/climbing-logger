@@ -1,16 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import { SCHEMA_VERSION, checkVersion } from "./schema";
 import type { AppData } from "./types";
 
-/**
- * The only module that knows where data lives on the device.
- * Bump SCHEMA_VERSION whenever AppData changes shape. Saved data from a version that isn't
- * in READABLE_VERSIONS is dropped and the app starts from the seed, so when older data still
- * fits (say only optional fields were added), keep its version in the list.
- */
+/** The only module that knows where data lives on the device. */
 const KEY = "climbing-app/state";
-const SCHEMA_VERSION = 8;
-const READABLE_VERSIONS = [7, SCHEMA_VERSION];
 
 /** Where supabase.ts keeps the signed-in session. */
 export const AUTH_KEY = "climbing-app/auth";
@@ -18,15 +12,26 @@ export const authStorage = AsyncStorage;
 
 type Stored = { schemaVersion: number; data: AppData };
 
-export async function loadState(): Promise<AppData | null> {
+export type LoadResult =
+  | { status: "loaded"; data: AppData }
+  /** Nothing has ever been saved. */
+  | { status: "empty" }
+  /** Something is saved but can't be opened. `raw` is its text, or null if even that couldn't be read. */
+  | { status: "failed"; reason: string; raw: string | null };
+
+export async function loadState(): Promise<LoadResult> {
+  let raw: string | null = null;
   try {
-    const raw = await AsyncStorage.getItem(KEY);
-    if (!raw) return null;
+    raw = await AsyncStorage.getItem(KEY);
+    if (raw === null) return { status: "empty" };
     const stored = JSON.parse(raw) as Stored;
-    return READABLE_VERSIONS.includes(stored.schemaVersion) ? stored.data : null;
+    checkVersion(stored?.schemaVersion);
+    const { data } = stored;
+    if (![data?.templates, data?.sessions, data?.journal].every(Array.isArray)) throw new Error("Some of the data is missing");
+    return { status: "loaded", data };
   } catch (e) {
     console.warn("Failed to load saved data", e);
-    return null;
+    return { status: "failed", reason: e instanceof Error ? e.message : String(e), raw };
   }
 }
 
@@ -37,4 +42,9 @@ export async function saveState(data: AppData) {
   } catch (e) {
     console.warn("Failed to save data", e);
   }
+}
+
+/** Keeps data that couldn't be opened under another key, so starting over doesn't erase it. */
+export async function setAside(raw: string) {
+  await AsyncStorage.setItem(`${KEY}/set-aside/${new Date().toISOString()}`, raw);
 }
