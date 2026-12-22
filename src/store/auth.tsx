@@ -3,7 +3,7 @@ import * as Crypto from "expo-crypto";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 
-import { requireAuth, setAutoRefresh, signInWithAppleToken, signOut, watchAccount, type Account } from "@/data/auth";
+import { hasAuth, requireAuth, setAutoRefresh, signInWithAppleToken, signOut, watchAccount, type Account } from "@/data/auth";
 import { newId } from "@/data/ids";
 
 /** Resolves to false if the person closed Apple's sheet. */
@@ -33,13 +33,16 @@ function useAuthState() {
   // undefined until the saved session has been read
   const [account, setAccount] = useState<Account | null>();
 
-  /** False on Android and the web, and in Expo Go's simulator build, which lacks the native module. */
+  /**
+   * False on Android and the web, in Expo Go's simulator build, which lacks the native module, and in
+   * any build made without the Supabase env vars.
+   */
   const [canSignIn, setCanSignIn] = useState(false);
 
   useEffect(() => watchAccount(setAccount), []);
 
   useEffect(() => {
-    AppleAuthentication.isAvailableAsync().then(setCanSignIn);
+    if (hasAuth()) AppleAuthentication.isAvailableAsync().then(setCanSignIn);
   }, []);
 
   useEffect(() => {
