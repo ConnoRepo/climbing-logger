@@ -4,25 +4,32 @@ import {
   AppleAuthenticationButtonType,
 } from "expo-apple-authentication";
 import { useState } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText, Box, Button } from "@/components/ui";
 import { colors, space } from "@/constants/theme";
+import { pickJsonFile } from "@/lib/pick-file";
 import { shareTextFile } from "@/lib/share-file";
 import { useAuth } from "@/store/auth";
 import { useLog } from "@/store/log";
 
+function plural(count: number, one: string, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 export default function AccountScreen() {
   const { account, canSignIn, signInWithApple, signOut } = useAuth();
-  const { exportJson, exportClimbsCsv } = useLog();
+  const { exportJson, exportClimbsCsv, importJson } = useLog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [imported, setImported] = useState("");
 
   async function run(action: () => Promise<unknown>, failed: string) {
     if (busy) return;
     setBusy(true);
     setError("");
+    setImported("");
     try {
       await action();
     } catch (e) {
@@ -31,9 +38,19 @@ export default function AccountScreen() {
     setBusy(false);
   }
 
+  async function importFile() {
+    const text = await pickJsonFile();
+    if (text === null) return;
+    const { templates, sessions, journal } = importJson(text);
+    const saved = templates.filter((t) => !t.deletedAt).length;
+    setImported(
+      `Imported ${plural(saved, "saved workout")}, ${plural(sessions.length, "workout")} in your log and ${plural(journal.length, "journal entry", "journal entries")}.`,
+    );
+  }
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.paper }}>
-      <View style={{ paddingHorizontal: space.md, paddingTop: 13, gap: space.lg }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: space.md, paddingVertical: 13, gap: space.lg }}>
         <AppText variant="header" align="center">
           Account
         </AppText>
@@ -51,7 +68,8 @@ export default function AccountScreen() {
                 </AppText>
               )}
               <AppText variant="note" align="center">
-                Your workouts are saved on this device. Backup to your account is coming later.
+                Your workouts are saved on this device, and in its backups if you have them on. Syncing to your
+                account is coming later.
               </AppText>
             </Box>
 
@@ -104,12 +122,32 @@ export default function AccountScreen() {
           </View>
         </Box>
 
+        <Box border="thin" fill="fillLight" style={{ padding: space.md, gap: space.sm }}>
+          <AppText variant="label" align="center">
+            Import my data
+          </AppText>
+          <AppText variant="note" align="center">
+            Adds a JSON export to what&apos;s here. If both have the same workout, the newer one is kept.
+          </AppText>
+          <Button
+            label="Choose file"
+            disabled={busy}
+            style={{ alignSelf: "center", width: 120 }}
+            onPress={() => run(importFile, "Couldn't import")}
+          />
+          {!!imported && (
+            <AppText variant="note" align="center" accessibilityRole="alert">
+              {imported}
+            </AppText>
+          )}
+        </Box>
+
         {!!error && (
           <AppText variant="note" color={colors.danger} align="center" accessibilityRole="alert">
             {error}
           </AppText>
         )}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

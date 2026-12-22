@@ -1,9 +1,10 @@
 import { loggedClimbs } from "./climbs";
+import { SCHEMA_VERSION } from "./schema";
 import type { AppData } from "./types";
 
-/** Everything on the device, as it's stored (see types.ts for its shape). */
+/** Everything on the device, as it's stored (see types.ts for its shape). `parseExport` reads it back. */
 export function toJson(data: AppData) {
-  return JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2);
+  return JSON.stringify({ schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), ...data }, null, 2);
 }
 
 /** Quoted when it has to be. A leading =, +, - or @ would run as a formula in a spreadsheet, so it's kept as text. */

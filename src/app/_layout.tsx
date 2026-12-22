@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { enableFreeze } from "react-native-screens";
 
+import { LoadFailed } from "@/components/load-failed";
 import { colors, fonts, radii } from "@/constants/theme";
 import { AuthProvider } from "@/store/auth";
 import { BoardConnectionProvider } from "@/store/board-connection";
@@ -45,16 +46,17 @@ export default function RootLayout() {
   );
 }
 
-/** Keeps the splash screen up until fonts and saved data have both loaded. */
+/** Keeps the splash screen up until fonts have loaded and saved data has too, or failed to. */
 function AppStack({ fontsReady }: { fontsReady: boolean }) {
-  const { hydrated } = useLog();
-  const ready = fontsReady && hydrated;
+  const { hydrated, loadFailure } = useLog();
+  const ready = fontsReady && (hydrated || !!loadFailure);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
   if (!ready) return null;
+  if (loadFailure) return <LoadFailed reason={loadFailure.reason} raw={loadFailure.raw} />;
 
   return (
     <Stack

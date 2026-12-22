@@ -59,8 +59,8 @@ To settle before building:
   starter workouts need fixed ids first, or every new device adds another copy of them.
 - **Signing in to a different account:** the device's rows belong to the first account, so uploading them
   would fail or mix two people's logs. Remember whose data is on the device and ask before replacing it.
-- **Schema changes:** `storage.ts` drops saved data when `SCHEMA_VERSION` changes. Once people have real
-  logs that needs a migration instead, or edits that hadn't synced are lost.
+- **Schema changes:** a version of the app that can't read the saved data stops and says so, instead of
+  opening. Before a change that old data doesn't fit, write a migration, or people are locked out of their logs.
 
 ## Phase 4: before release
 

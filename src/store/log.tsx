@@ -1,12 +1,13 @@
-import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
 import { climbStats, sentClimbIds } from "@/data/climbs";
 import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
+import { parseExport } from "@/data/import";
 import { FAKE_POINTS, HISTORY, SHOW_FAKE_POINTS, notesHistory, withFakePoints } from "@/data/progress";
 import { seedData } from "@/data/seed";
 import { sessionsOn } from "@/data/sessions";
-import { loadState, saveState } from "@/data/storage";
+import { loadState, saveState, setAside, type LoadResult } from "@/data/storage";
 import type {
   AppData,
   BoardSetup,
@@ -28,16 +29,28 @@ const SAVE_DELAY_MS = 400;
 function useLogState() {
   const [data, dispatch] = useReducer(reducer, EMPTY);
   const [hydrated, setHydrated] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<Extract<LoadResult, { status: "failed" }> | null>(null);
   const [selectedDate, selectDate] = useState(() => toKey(new Date()));
 
-  useEffect(() => {
-    loadState().then((saved) => {
-      dispatch({ type: "hydrate", data: saved ?? seedData() });
-      setHydrated(true);
-    });
+  const hydrate = useCallback((loaded: AppData) => {
+    dispatch({ type: "hydrate", data: loaded });
+    setLoadFailure(null);
+    setHydrated(true);
   }, []);
 
-  // Debounced save after every change (never before the saved data has loaded).
+  const receive = useCallback(
+    (result: LoadResult) => {
+      if (result.status === "failed") setLoadFailure(result);
+      else hydrate(result.status === "loaded" ? result.data : seedData());
+    },
+    [hydrate],
+  );
+
+  useEffect(() => {
+    loadState().then(receive);
+  }, [receive]);
+
+  // Debounced save after every change. Never before the saved data has loaded, or it would be overwritten.
   useEffect(() => {
     if (!hydrated) return;
     const id = setTimeout(() => saveState(data), SAVE_DELAY_MS);
@@ -48,6 +61,14 @@ function useLogState() {
 
   return {
     hydrated,
+    /** Why the saved data couldn't be opened, if it couldn't. */
+    loadFailure,
+    retryLoad: () => loadState().then(receive),
+    /** Begins again with the starter workouts, once the unreadable data is safely set aside. */
+    startOver: async (raw: string) => {
+      await setAside(raw);
+      hydrate(seedData());
+    },
     selectedDate,
     selectDate,
 
@@ -75,6 +96,12 @@ function useLogState() {
     /** Everything on the device, and every board climb as a table, to save as files. */
     exportJson: () => toJson(data),
     exportClimbsCsv: () => climbsToCsv(data),
+    /** Adds an exported file's data to what's here, and says what was in it. Throws if it can't be read. */
+    importJson: (text: string) => {
+      const imported = parseExport(text);
+      dispatch({ type: "data/import", data: imported });
+      return imported;
+    },
 
     // Templates
     /** A new workout, named "New Fingers" and so on unless `name` is given. */

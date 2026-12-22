@@ -1,5 +1,6 @@
 import { categoryInfo, defaultMeasure } from "@/data/categories";
 import { newId, now } from "@/data/ids";
+import { mergeData } from "@/data/import";
 import { MAX_SETS, MEASURES, updateSetAt } from "@/data/measures";
 import { isStopwatch, newSession, sessionsOn, stopClock, withSet } from "@/data/sessions";
 import { newPrescription, newTemplate } from "@/data/templates";
@@ -9,6 +10,8 @@ import { clamp } from "@/lib/math";
 
 type Action =
   | { type: "hydrate"; data: AppData }
+  /** Adds data from an exported file. Its rows keep their own `updatedAt`, which says whose is newer. */
+  | { type: "data/import"; data: AppData }
   // Templates
   | { type: "template/create"; id: string; category: Category; name?: string }
   | { type: "template/rename"; id: string; name: string }
@@ -54,6 +57,9 @@ export function reducer(state: AppData, action: Action): AppData {
   switch (action.type) {
     case "hydrate":
       return action.data;
+
+    case "data/import":
+      return mergeData(state, action.data);
 
     case "template/create": {
       const name = action.name?.trim() || `New ${categoryInfo(action.category).label}`;

@@ -10,6 +10,9 @@
     "ios": {
       "bundleIdentifier": "com.connorhruby.climbingapp",
       "usesAppleSignIn": true,
+      "infoPlist": {
+        "RCTAsyncStorageExcludeFromBackup": false
+      },
       "icon": "./assets/expo.icon"
     },
     "android": {
