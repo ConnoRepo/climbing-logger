@@ -1,6 +1,6 @@
 export { Box } from "./box";
 export { Button } from "./button";
-export { Checkbox } from "./checkbox";
+export { Checkbox, GhostCheck } from "./checkbox";
 export { DayPills } from "./day-pills";
 export { FLOATING_BAR_HEIGHT, FloatingBar } from "./floating-bar";
 export { Icon, workoutIcon, type IconName } from "./icon";

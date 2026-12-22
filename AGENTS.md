@@ -10,7 +10,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   snapshot and its logged `sets`. Change this deliberately, never with a one-off array.
 - On a board (`measure: "board"`) each set is one logged climb: `done` means sent, and `climb` holds the
   rest, with its name and grade copied so newer climb data never changes history. Stats such as V-points
-  are worked out in `climbs.ts`, never stored.
+  are worked out in `climbs.ts`, never stored. A send is new if that climb was never sent at that angle before.
 - A board session is its own workout, listed under Climbing: a category's `separate` measures get their own
   entry in "+ New" and can't be switched to or from. Its page has a Start button that goes straight to climbing.
 - One home per value. Don't store what can be derived: done is `completedAt !== null`, a set count is

@@ -27,14 +27,27 @@ export function Checkbox({ checked, onChange, label, color }: CheckboxProps) {
       style={{ width: 30, height: 30, overflow: "visible" }}
     >
       <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderWidth: borders.thin, borderColor: colors.ink }} />
-      {checked && (
-        <Image
-          source={require("@/assets/icons/checkmark.svg")}
-          style={{ position: "absolute", left: 6.5, top: -10.1, width: 30.77, height: 30 }}
-          contentFit="fill"
-          tintColor={color}
-        />
-      )}
+      {checked && <Tick color={color} />}
     </Pressable>
+  );
+}
+
+function Tick({ color }: { color?: string }) {
+  return (
+    <Image
+      source={require("@/assets/icons/checkmark.svg")}
+      style={{ position: "absolute", left: 6.5, top: -10.1, width: 30.77, height: 30 }}
+      contentFit="fill"
+      tintColor={color}
+    />
+  );
+}
+
+/** A faint tick with no box, where a Checkbox's would be: done, but at another time. */
+export function GhostCheck() {
+  return (
+    <View style={{ width: 30, height: 30, overflow: "visible" }}>
+      <Tick color={colors.placeholder} />
+    </View>
   );
 }

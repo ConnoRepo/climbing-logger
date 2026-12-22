@@ -2,8 +2,10 @@ import { useState } from "react";
 import { View } from "react-native";
 
 import { DEFAULT_BOARD } from "@/data/boards";
-import { formatCount } from "@/data/format";
+import { loggedClimbs, restingSince } from "@/data/climbs";
+import { formatElapsed } from "@/data/format";
 import { KIND_LABEL } from "@/data/sessions";
+import { useNow } from "@/hooks/use-now";
 import { useBoardConnection } from "@/store/board-connection";
 import { useLog } from "@/store/log";
 
@@ -13,8 +15,8 @@ import { ClassicsList } from "./classics-list";
 import { TimerLayout, type TimerProps } from "./timer-layout";
 
 /**
- * A board session under way: V-points so far where other workouts have their clock, and the
- * classics to pick from under it. Connect lights each climb opened up on the wall. Finish
+ * A board session under way: a clock of the rest since the last climb, which logging one starts
+ * again, and the classics to pick from under it. Connect lights each climb opened up on the wall. Finish
  * goes to the review, like any other workout.
  */
 export function BoardTimer({ session }: TimerProps) {
@@ -23,7 +25,10 @@ export function BoardTimer({ session }: TimerProps) {
   const [finished, setFinished] = useState(false);
   const [picking, setPicking] = useState(false);
   const connected = board.status === "connected";
-  const { points, sends, maxGrade } = log.climbStats(session);
+  const [openedMs] = useState(Date.now);
+  const nowMs = useNow(!finished);
+  // Just after a climb is logged, the last tick is still from before it.
+  const restMs = Math.max(0, nowMs - restingSince(session, openedMs));
 
   return (
     <View style={{ flex: 1 }}>
@@ -33,8 +38,8 @@ export function BoardTimer({ session }: TimerProps) {
         finished={finished}
         panel={{
           fill: "go",
-          clock: String(points),
-          caption: ["V-points", formatCount(sends, "send", "sends"), ...(maxGrade ? [`max ${maxGrade}`] : [])].join(" · "),
+          clock: formatElapsed(restMs),
+          caption: loggedClimbs(session).length ? "Rest since last climb" : "Since you started",
         }}
         body={
           finished ? (

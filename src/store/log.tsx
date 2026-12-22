@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
 import type { NewWorkoutOption } from "@/data/categories";
-import { climbStats, sentClimbIds } from "@/data/climbs";
+import { climbStats, sentAngles } from "@/data/climbs";
 import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
 import { parseExport } from "@/data/import";
@@ -88,8 +88,8 @@ function useLogState() {
     },
     /** A board session's sends, V-points and so on. */
     climbStats: (session: Session) => climbStats(session, data.sessions),
-    /** Every climb sent in any session, by its id. */
-    sentClimbs: () => sentClimbIds(data.sessions),
+    /** The angles each climb was sent at in every session but this one, by its id. */
+    sentElsewhere: (session: Session) => sentAngles(data.sessions.filter((s) => s.id !== session.id)),
     /** Notes from every session of a workout, newest first. */
     notesHistory: (templateId: string) => notesHistory(data.sessions, templateId),
 

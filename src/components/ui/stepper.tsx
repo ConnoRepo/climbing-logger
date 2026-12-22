@@ -14,6 +14,8 @@ type StepperProps = {
   max?: number;
   /** Used for accessibility labels, e.g. "reps". */
   label: string;
+  /** Shown straight after the number, e.g. "°". */
+  unit?: string;
   /** large: the timer's current set. compact: three to a row; fills its column. */
   size?: "regular" | "large" | "compact";
 };
@@ -37,25 +39,26 @@ function round(n: number) {
 }
 
 /** Outlined − value + control; the value can also be typed. */
-export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label, size = "regular" }: StepperProps) {
+export function Stepper({ value, onChange, step = 1, min = 0, max = 9999, label, unit = "", size = "regular" }: StepperProps) {
   const s = SIZES[size];
   const stretch = size === "compact";
   const current = value ?? 0;
-  const [text, setText] = useState(String(current));
+  const [text, setText] = useState(`${current}${unit}`);
 
   // Follow outside changes (e.g. the +/− buttons, or a new set copying values).
   const [shown, setShown] = useState(current);
   if (shown !== current) {
     setShown(current);
-    setText(String(current));
+    setText(`${current}${unit}`);
   }
 
   const set = (n: number) => onChange(round(clamp(n, min, max)));
 
   function commit() {
     const n = Number.parseFloat(text.replace(",", "."));
+    // Back to the current value, for when what was typed is no change to it; a new one then replaces this.
+    setText(`${current}${unit}`);
     if (Number.isFinite(n)) set(n);
-    else setText(String(current));
   }
 
   return (
