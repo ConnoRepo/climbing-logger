@@ -50,6 +50,12 @@
           "groupIdentifier": "group.com.connorhruby.climbingapp",
           "frequentUpdates": true
         }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "bluetoothAlwaysPermission": "Lights up the climb you pick on a climbing board near you."
+        }
       ]
     ],
     "experiments": {

@@ -1,5 +1,5 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -7,9 +7,11 @@ import { AppText, Button, Checkbox, Stepper, TextField } from "@/components/ui";
 import { BoardWall } from "@/components/workout/board-wall";
 import { borders, colors, holdColors, space } from "@/constants/theme";
 import { DEFAULT_BOARD, LAYOUTS } from "@/data/boards";
-import { findClassic, type HoldRole } from "@/data/classics";
+import { LIGHT_COLORS } from "@/data/board-lights";
+import { climbHolds, findClassic, type HoldRole } from "@/data/classics";
 import { loggedClimbs, type LoggedClimb } from "@/data/climbs";
 import type { Session } from "@/data/types";
+import { useBoardConnection } from "@/store/board-connection";
 import { useLog } from "@/store/log";
 
 const ROLE_LABELS: Record<HoldRole, string> = { start: "Start", hand: "Hand", finish: "Finish", foot: "Foot" };
@@ -38,11 +40,12 @@ export default function ClimbScreen() {
 
 function Climb({ climbId, session, logged }: { climbId: string; session: Session; logged?: LoggedClimb }) {
   const log = useLog();
+  const wall = useBoardConnection();
   const { bottom } = useSafeAreaInsets();
   const setup = session.prescription.board ?? DEFAULT_BOARD;
-  // What was logged stays at the angle it was climbed, even if the board has moved since.
-  const board = logged ? { ...setup, angle: logged.climb.angle } : setup;
-  // Not found if the board was changed since, or a newer catalog dropped it.
+  // What was logged stays on the board it was climbed on, even if the session's has been changed since.
+  const board = logged ? { ...setup, layout: logged.climb.layout, angle: logged.climb.angle } : setup;
+  // Not found if newer climb data dropped it.
   const climb = findClassic(board.layout, climbId);
 
   const [mirrored, setMirrored] = useState(logged?.climb.mirrored ?? false);
@@ -52,9 +55,17 @@ function Climb({ climbId, session, logged }: { climbId: string; session: Session
   const name = logged?.climb.name ?? climb?.name ?? "";
   const grade = logged?.climb.grade ?? climb?.angles[board.angle]?.grade;
 
+  // Looking back at what was logged leaves the wall as it is: someone may be climbing on it.
+  const lit = wall.status === "connected" && !logged;
+  useEffect(() => {
+    if (!lit || !climb) return;
+    const holds = climbHolds(board, climb, mirrored);
+    wall.light(holds.map((h) => ({ position: h.light, color: LIGHT_COLORS[h.role] })));
+  }, [lit, climb, mirrored, board.layout, board.size]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function save(sent: boolean) {
     if (!grade) return;
-    log.logClimb(session.id, sent, { climbId, name, grade, angle: board.angle, mirrored, tries, notes: notes.trim() });
+    log.logClimb(session.id, sent, { climbId, name, grade, layout: board.layout, angle: board.angle, mirrored, tries, notes: notes.trim() });
     router.back();
   }
 
@@ -94,10 +105,15 @@ function Climb({ climbId, session, logged }: { climbId: string; session: Session
                 </AppText>
               ))}
             </View>
+            {wall.canConnect && !logged && (
+              <AppText variant="note" color={wall.error ? colors.danger : colors.placeholder} align="center">
+                {wall.error || (lit ? "Lit up on the board" : "Not connected to a board")}
+              </AppText>
+            )}
           </>
         ) : (
           <AppText variant="note" color={colors.placeholder} align="center">
-            This climb isn&apos;t on the board this workout is set to.
+            This climb isn&apos;t in the classics any more.
           </AppText>
         )}
 

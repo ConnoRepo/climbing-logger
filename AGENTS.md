@@ -8,6 +8,9 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   `templates` (saved workouts), `sessions` (a workout on a day), `journal` (one entry per date).
 - A workout is exactly one exercise: a template has one `prescription`; a session has a `prescription`
   snapshot and its logged `sets`. Change this deliberately, never with a one-off array.
+- On a board (`measure: "board"`) each set is one logged climb: `done` means sent, and `climb` holds the
+  rest, with its name and grade copied so newer climb data never changes history. Stats such as V-points
+  are worked out in `climbs.ts`, never stored.
 - One home per value. Don't store what can be derived: done is `completedAt !== null`, a set count is
   `sets.length`, a set's plan is `prescription.sets[i]`.
 - `prescription` and `sets` are JSON columns, read and written with their row; their fields are optional.
@@ -16,13 +19,23 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   Every write must bump `updatedAt`.
 - Sessions are snapshots: scheduling copies the template, and later template edits never touch them.
 - Sets are only added or removed at the end, so `sets[i]` always lines up with `prescription.sets[i]`.
-- Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `storage.ts`.
+  Board sessions plan no sets, so any of their climbs can be deleted.
+- Changing the shape of `AppData`: bump `SCHEMA_VERSION` in `storage.ts`, and keep the old version in
+  `READABLE_VERSIONS` if its data still fits, or people lose their logs.
 
 # Backend (Supabase)
 
 - The plan, its phases and the project setup are in `docs/backend.md`. Only sign-in is built so far.
 - An account is optional: every screen must work signed out, offline, and with no env vars set.
 - Only `src/data/supabase.ts` creates the client; components use `useAuth()`, never Supabase directly.
+
+# Climbing boards
+
+- `src/data/boards/tension.json` (the classics, hold positions and lights) is built by `npm run boards` and
+  gitignored: this repo is public and the climbs aren't ours to republish. Only `classics.ts` imports it.
+- The app never contacts Aurora (the Tension Board app's maker) or signs in to it. Credit setters by name.
+- `board-lights.ts` encodes what's sent to a wall; only `src/store/board-connection.tsx` uses Bluetooth.
+  It needs an iOS development build: elsewhere `canConnect` is false and the rest of a session still works.
 
 # Code organization
 
@@ -32,7 +45,7 @@ Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before 
   lives in `measures.ts` / `categories.ts`; display text in `format.ts`. Constructors are named `newX`.
 - Every write is a reducer action in `src/store/reducer.ts` (`record/verb`; session actions take `id`,
   set actions take `sessionId`), exposed as a method on `useLog()`, the one store for workout data.
-  `useAuth()` holds only who is signed in.
+  `useAuth()` holds only who is signed in, and `useBoardConnection()` only the Bluetooth link.
 - `components/ui/` are primitives and never read the store; screens and feature components do.
 - What differs between measures lives in `MEASURES` (flags, fields, defaults). Components read those
   flags, never `measure === "…"`. Where logic must branch on a measure or session kind, use a

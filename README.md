@@ -10,7 +10,16 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npm install
    ```
 
-2. Start the app
+2. Build the climbing board data (the app needs this file, which isn't in the repo)
+
+   ```bash
+   npm run boards
+   ```
+
+   It downloads about 55 MB from [Boardsesh's public snapshots](https://github.com/boardsesh/boardsesh/blob/main/docs/data/board-snapshots-dataset.md)
+   and keeps the Tension Board 2 classics. Run it again for newer ones.
+
+3. Start the app
 
    ```bash
    npx expo start

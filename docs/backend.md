@@ -10,6 +10,7 @@ instantly and works offline, and an account is optional.
 | 2 | Tables, row-level security, migrations | Next |
 | 3 | Sync between the device and the tables | After 2 |
 | 4 | Account deletion and release checks | Before the App Store |
+| 5 | A read-only API to your own data | After 3 |
 
 ## Phase 1: sign-in
 
@@ -66,3 +67,13 @@ To settle before building:
 - Delete account, in the app: the App Store requires it for apps with accounts. It needs an Edge Function,
   since deleting a user takes the secret key, and it should revoke the Apple token too.
 - Turn on database backups, and set the env vars in the build service.
+- Ask Tension Climbing and Aurora Climbing for permission first: Aurora's terms forbid using its service to
+  build a competing product, and the climb data comes from their community.
+
+## Phase 5: your data over HTTP
+
+The Account tab already exports JSON and CSV files. This serves the same thing from a URL, for scripts.
+
+- A personal read-only token, made and revoked on the Account tab. Only its hash is stored.
+- One Edge Function that takes the token and answers `/sessions` and `/climbs`, as JSON or CSV and with a
+  `since` date. Keep the shapes in `src/data/export.ts`, so scripts written against the files still work.

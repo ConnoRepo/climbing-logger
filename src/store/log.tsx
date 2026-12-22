@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
 import { climbStats, sentClimbIds } from "@/data/climbs";
+import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
 import { FAKE_POINTS, HISTORY, SHOW_FAKE_POINTS, notesHistory, withFakePoints } from "@/data/progress";
 import { seedData } from "@/data/seed";
@@ -70,6 +71,10 @@ function useLogState() {
     sentClimbs: () => sentClimbIds(data.sessions),
     /** Notes from every session of a workout, newest first. */
     notesHistory: (templateId: string) => notesHistory(data.sessions, templateId),
+
+    /** Everything on the device, and every board climb as a table, to save as files. */
+    exportJson: () => toJson(data),
+    exportClimbsCsv: () => climbsToCsv(data),
 
     // Templates
     /** A new workout, named "New Fingers" and so on unless `name` is given. */

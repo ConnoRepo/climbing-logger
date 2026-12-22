@@ -9,10 +9,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText, Box, Button } from "@/components/ui";
 import { colors, space } from "@/constants/theme";
+import { shareTextFile } from "@/lib/share-file";
 import { useAuth } from "@/store/auth";
+import { useLog } from "@/store/log";
 
 export default function AccountScreen() {
   const { account, canSignIn, signInWithApple, signOut } = useAuth();
+  const { exportJson, exportClimbsCsv } = useLog();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -77,6 +80,29 @@ export default function AccountScreen() {
             )}
           </>
         )}
+
+        <Box border="thin" fill="fillLight" style={{ padding: space.md, gap: space.sm }}>
+          <AppText variant="label" align="center">
+            Export my data
+          </AppText>
+          <AppText variant="note" align="center">
+            Everything as JSON, or your board climbs as a CSV spreadsheet.
+          </AppText>
+          <View style={{ flexDirection: "row", justifyContent: "center", gap: space.sm }}>
+            <Button
+              label="JSON"
+              disabled={busy}
+              style={{ width: 100 }}
+              onPress={() => run(() => shareTextFile("climbing-log.json", exportJson(), "application/json"), "Couldn't export")}
+            />
+            <Button
+              label="CSV"
+              disabled={busy}
+              style={{ width: 100 }}
+              onPress={() => run(() => shareTextFile("board-climbs.csv", exportClimbsCsv(), "text/csv"), "Couldn't export")}
+            />
+          </View>
+        </Box>
 
         {!!error && (
           <AppText variant="note" color={colors.danger} align="center" accessibilityRole="alert">

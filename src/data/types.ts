@@ -86,6 +86,8 @@ export type ClimbLog = {
   climbId: string;
   name: string;
   grade: string;
+  /** The board as it was then: the session's can be changed between climbs. */
+  layout: BoardLayout;
   angle: number;
   /** Climbed as its mirror image. */
   mirrored: boolean;
