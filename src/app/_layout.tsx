@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { enableFreeze } from "react-native-screens";
 
 import { colors, fonts, radii } from "@/constants/theme";
+import { AuthProvider } from "@/store/auth";
+import { BoardConnectionProvider } from "@/store/board-connection";
 import { LogProvider, useLog } from "@/store/log";
 
 SplashScreen.preventAutoHideAsync();
@@ -32,9 +34,13 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <LogProvider>
-        <AppStack fontsReady={loaded || !!error} />
-      </LogProvider>
+      <AuthProvider>
+        <LogProvider>
+          <BoardConnectionProvider>
+            <AppStack fontsReady={loaded || !!error} />
+          </BoardConnectionProvider>
+        </LogProvider>
+      </AuthProvider>
     </GestureHandlerRootView>
   );
 }
@@ -67,6 +73,7 @@ function AppStack({ fontsReady }: { fontsReady: boolean }) {
       <Stack.Screen name="add-workout" options={{ presentation: "fullScreenModal", headerShown: false }} />
       <Stack.Screen name="template/[id]" options={{ presentation: "modal", headerShown: false }} />
       <Stack.Screen name="session/[id]" options={{ title: "" }} />
+      <Stack.Screen name="climb/[id]" options={{ title: "" }} />
       <Stack.Screen name="timer/[id]" options={{ title: "", animation: "slide_from_right" }} />
     </Stack>
   );

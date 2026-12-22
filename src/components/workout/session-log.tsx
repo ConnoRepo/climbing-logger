@@ -8,6 +8,8 @@ import { sessionKind, stopwatchSet } from "@/data/sessions";
 import type { Session, SessionKind } from "@/data/types";
 import { useLog } from "@/store/log";
 
+import { BoardFields } from "./board-fields";
+import { BoardLog } from "./board-log";
 import { RestBox } from "./rest-box";
 import { SetList } from "./set-list";
 import { StopwatchCard } from "./stopwatch-card";
@@ -51,9 +53,23 @@ function StopwatchLog({ session }: LogViewProps) {
   );
 }
 
+/** The climbs done and what they add up to, then the board they're on. */
+function BoardSessionLog({ session }: LogViewProps) {
+  const log = useLog();
+  return (
+    <>
+      <BoardLog session={session} />
+      <Box style={{ padding: space.sm }}>
+        <BoardFields board={session.prescription.board} onChange={(board) => log.setSessionBoard(session.id, board)} />
+      </Box>
+    </>
+  );
+}
+
 /** How each kind of session logs what was done. */
 const LOG_VIEWS: Record<SessionKind, ComponentType<LogViewProps>> = {
   sets: SetsLog,
+  board: BoardSessionLog,
   stopwatch: StopwatchLog,
 };
 

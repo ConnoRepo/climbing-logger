@@ -9,6 +9,7 @@ import { colors } from "@/constants/theme";
 const TAB_ICONS: Record<string, IconName> = {
   calendar: "calendar",
   index: "home",
+  account: "user",
 };
 
 export default function TabLayout() {
@@ -19,6 +20,7 @@ export default function TabLayout() {
     >
       <Tabs.Screen name="calendar" options={{ title: "Calendar" }} />
       <Tabs.Screen name="index" options={{ title: "Home" }} />
+      <Tabs.Screen name="account" options={{ title: "Account" }} />
     </Tabs>
   );
 }

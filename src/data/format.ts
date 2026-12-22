@@ -1,6 +1,8 @@
+import { boardSize, LAYOUTS } from "./boards";
+import { loggedClimbs, vPoints } from "./climbs";
 import { restsBetweenReps } from "./measures";
 import { isStopwatch, planOf, stopwatchSet } from "./sessions";
-import type { Prescription, Session, SetValues } from "./types";
+import type { BoardSetup, Prescription, Session, SetValues } from "./types";
 
 function formatSeconds(total: number) {
   if (total < 60) return `${total}s`;
@@ -70,11 +72,22 @@ function estimatedSeconds(p: Prescription): number {
     case "reps":
     case "climbs":
       return rests + p.sets.length * SECONDS_PER_UNTIMED_SET;
+    case "board":
     case "stopwatch":
       return 0;
     default:
       return p.measure satisfies never;
   }
+}
+
+/** "Tension Board 2 Mirror · 12 × 12 ft · 40°" */
+export function formatBoard(b: BoardSetup) {
+  return `${LAYOUTS[b.layout].label} · ${boardSize(b.size).label} ft · ${b.angle}°`;
+}
+
+/** "1 send", "6 sends", "1 try", "3 tries". */
+export function formatCount(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 /** "8", or "8/6/4" when the sets differ. */
@@ -105,6 +118,7 @@ function formatTotal(p: Prescription) {
  */
 export function formatPrescription(p: Prescription) {
   if (p.measure === "stopwatch") return "Open-ended · counts up until you finish";
+  if (p.measure === "board") return p.board ? formatBoard(p.board) : "Board";
   const side = p.perSide ? " / side" : "";
   const parts: string[] = [];
 
@@ -149,6 +163,7 @@ const COUNTED_IN = { reps: "reps", climbs: "problems", intervals: "hangs" } as c
  */
 export function formatSummary(p: Prescription) {
   if (p.measure === "stopwatch") return "Open-ended";
+  if (p.measure === "board") return p.board ? `${LAYOUTS[p.board.layout].short} · ${p.board.angle}°` : "Board";
   const side = p.perSide ? " / side" : "";
   let each: string;
   if (p.measure === "time") {
@@ -164,13 +179,19 @@ export function formatSummary(p: Prescription) {
 /**
  * A day's workout at a glance: its sets as they stand on the day and how long they'll
  * take ("4 × 6 reps · ~8 min"). A stopwatch shows its time once it has some
- * ("1 h 25 min"), or "In progress" while running.
+ * ("1 h 25 min"), or "In progress" while running. A board session shows its sends once it
+ * has a climb logged ("6 sends · 24 V-points").
  */
 export function sessionSummary(s: Session) {
   if (isStopwatch(s)) {
     if (s.runningSince) return "In progress";
     const seconds = stopwatchSet(s)?.seconds;
     return seconds ? formatDuration(seconds) : "Open-ended";
+  }
+  const climbs = loggedClimbs(s);
+  if (climbs.length) {
+    const sends = climbs.filter((set) => set.done).length;
+    return `${formatCount(sends, "send", "sends")} · ${formatCount(vPoints(climbs), "V-point", "V-points")}`;
   }
   return formatSummary(planOf(s));
 }

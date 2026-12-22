@@ -57,14 +57,24 @@ export function isStopwatch(s: Session) {
 /** What a session of each kind logs: names its page on the pager dots, and in "Swipe back to check your …". */
 export const KIND_LABEL: Record<SessionKind, string> = {
   sets: "sets",
+  board: "climbs",
   stopwatch: "time",
 };
 
 /** Under way, so its Start button reads Continue. */
 export function isStarted(s: Session) {
-  // A stopwatch carries on from its time, even once it's finished.
-  if (isStopwatch(s)) return !!s.runningSince || !!stopwatchSet(s)?.seconds;
-  return s.sets.some((set) => set.done) && !s.sets.every((set) => set.done);
+  const kind = sessionKind(s);
+  switch (kind) {
+    case "sets":
+      return s.sets.some((set) => set.done) && !s.sets.every((set) => set.done);
+    // These carry on from what's logged, even once they're finished.
+    case "board":
+      return s.sets.length > 0;
+    case "stopwatch":
+      return !!s.runningSince || !!stopwatchSet(s)?.seconds;
+    default:
+      return kind satisfies never;
+  }
 }
 
 /*

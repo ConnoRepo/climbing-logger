@@ -1,8 +1,9 @@
 import { toKey, type DateKey } from "@/lib/dates";
 
+import { vPoints } from "./climbs";
 import type { HistoryKind, Session, SetLog } from "./types";
 
-/** One day on a history graph: lb for weight, minutes for a stopwatch session's length. */
+/** One day on a history graph: lb for weight, V-points for a board, minutes for a stopwatch session's length. */
 export type HistoryPoint = { date: DateKey; value: number };
 
 /** The sessions of one workout that are on a day, with their checked-off sets. */
@@ -34,6 +35,15 @@ export function weightHistory(sessions: Session[], templateId: string): HistoryP
   return toPoints(byDate);
 }
 
+/** One point per day something was sent on a board: its V-points, added up if it was done twice. */
+export function pointsHistory(sessions: Session[], templateId: string): HistoryPoint[] {
+  const byDate = new Map<DateKey, number>();
+  for (const { date, sets } of doneSetsByDay(sessions, templateId)) {
+    byDate.set(date, (byDate.get(date) ?? 0) + vPoints(sets));
+  }
+  return toPoints(byDate);
+}
+
 /** One point per day a stopwatch workout was finished: its minutes, added up if it was done twice. */
 export function durationHistory(sessions: Session[], templateId: string): HistoryPoint[] {
   const byDate = new Map<DateKey, number>();
@@ -47,6 +57,7 @@ export function durationHistory(sessions: Session[], templateId: string): Histor
 /** Each kind of history graph's points (see MEASURES' `history`). */
 export const HISTORY: Record<HistoryKind, (sessions: Session[], templateId: string) => HistoryPoint[]> = {
   weight: weightHistory,
+  points: pointsHistory,
   duration: durationHistory,
 };
 
@@ -67,9 +78,10 @@ export function notesHistory(sessions: Session[], templateId: string): NotesEntr
 /** Dev builds only: mixes made-up points into every graph for testing. Set to false to turn off. */
 export const SHOW_FAKE_POINTS = __DEV__;
 
-/** Made-up values per kind of graph: lb, and minutes. */
+/** Made-up values per kind of graph: lb, V-points, and minutes. */
 export const FAKE_POINTS: Record<HistoryKind, number[]> = {
   weight: [0, 5, 5, 10, 15, 10, 20, 25],
+  points: [18, 24, 21, 30, 27, 36, 33, 41],
   duration: [45, 60, 50, 75, 90, 70, 105, 95],
 };
 const FAKE_SPACING_DAYS = 3;

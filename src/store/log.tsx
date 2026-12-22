@@ -1,11 +1,23 @@
 import { createContext, useContext, useEffect, useReducer, useState, type ReactNode } from "react";
 
+import { climbStats, sentClimbIds } from "@/data/climbs";
+import { climbsToCsv, toJson } from "@/data/export";
 import { newId } from "@/data/ids";
 import { FAKE_POINTS, HISTORY, SHOW_FAKE_POINTS, notesHistory, withFakePoints } from "@/data/progress";
 import { seedData } from "@/data/seed";
 import { sessionsOn } from "@/data/sessions";
 import { loadState, saveState } from "@/data/storage";
-import type { AppData, Category, HistoryKind, Prescription, SetLog, WorkoutTemplate } from "@/data/types";
+import type {
+  AppData,
+  BoardSetup,
+  Category,
+  ClimbLog,
+  HistoryKind,
+  Prescription,
+  Session,
+  SetLog,
+  WorkoutTemplate,
+} from "@/data/types";
 import { toKey, type DateKey } from "@/lib/dates";
 
 import { reducer } from "./reducer";
@@ -48,13 +60,21 @@ function useLogState() {
     templates,
     template: (id: string): WorkoutTemplate | undefined => templates.find((t) => t.id === id),
     journalFor: (date: DateKey) => data.journal.find((e) => e.date === date)?.text ?? "",
-    /** A workout's points over time, for its kind of graph: heaviest weight, or minutes. */
+    /** A workout's points over time, for its kind of graph: heaviest weight, V-points, or minutes. */
     history: (templateId: string, kind: HistoryKind) => {
       const points = HISTORY[kind](data.sessions, templateId);
       return SHOW_FAKE_POINTS ? withFakePoints(points, FAKE_POINTS[kind]) : points;
     },
+    /** A board session's sends, V-points and so on. */
+    climbStats: (session: Session) => climbStats(session, data.sessions),
+    /** Every climb sent in any session, by its id. */
+    sentClimbs: () => sentClimbIds(data.sessions),
     /** Notes from every session of a workout, newest first. */
     notesHistory: (templateId: string) => notesHistory(data.sessions, templateId),
+
+    /** Everything on the device, and every board climb as a table, to save as files. */
+    exportJson: () => toJson(data),
+    exportClimbsCsv: () => climbsToCsv(data),
 
     // Templates
     /** A new workout, named "New Fingers" and so on unless `name` is given. */
@@ -82,6 +102,7 @@ function useLogState() {
     setSessionDone: (id: string, done: boolean) => dispatch({ type: "session/setDone", id, done }),
     setSessionNotes: (id: string, notes: string) => dispatch({ type: "session/setNotes", id, notes }),
     setSessionRest: (id: string, restSeconds: number) => dispatch({ type: "session/setRest", id, restSeconds }),
+    setSessionBoard: (id: string, board: BoardSetup) => dispatch({ type: "session/setBoard", id, board }),
     startStopwatch: (id: string) => dispatch({ type: "stopwatch/start", id }),
     pauseStopwatch: (id: string) => dispatch({ type: "stopwatch/pause", id }),
     /** Stops the clock and logs its time as the session's. */
@@ -91,6 +112,16 @@ function useLogState() {
     /** New reps, time or weight carry forward to the later sets. */
     updateSet: (sessionId: string, setId: string, change: Partial<Omit<SetLog, "id">>) =>
       dispatch({ type: "set/update", sessionId, setId, change }),
+
+    /** Adds a climb to a board session, stamped with the time. */
+    logClimb: (sessionId: string, sent: boolean, climb: Omit<ClimbLog, "loggedAt">) =>
+      dispatch({ type: "climb/log", sessionId, sent, climb }),
+    updateClimb: (
+      sessionId: string,
+      setId: string,
+      { sent, ...change }: { sent?: boolean } & Partial<Pick<ClimbLog, "tries" | "notes">>,
+    ) => dispatch({ type: "climb/update", sessionId, setId, sent, change }),
+    deleteClimb: (sessionId: string, setId: string) => dispatch({ type: "climb/delete", sessionId, setId }),
 
     // Journal
     setJournal: (date: DateKey, text: string) => dispatch({ type: "journal/set", date, text }),
